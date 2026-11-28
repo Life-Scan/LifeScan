@@ -661,8 +661,8 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
             {enviando ? 'Agendando…' : 'Agendar consulta'}
           </button>
           <span className={ui.ajuda}>
-            Só aparecem pacientes que já passaram pela primeira consulta. Duas consultas precisam ficar a pelo menos 2 horas
-            uma da outra.
+            Só aparecem pacientes que já passaram pela primeira consulta. Duas consultas agendadas precisam ficar a pelo menos 30
+            minutos uma da outra.
           </span>
         </div>
       </form>

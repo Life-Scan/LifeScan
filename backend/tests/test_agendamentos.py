@@ -100,19 +100,22 @@ def test_horario_precisa_ser_futuro(cliente, colaborador, paciente_atendido):
     assert resposta.json()["detail"] == "Escolha uma data e hora futuras."
 
 
-@pytest.mark.parametrize("diferenca, aceito", [(0, False), (1, False), (1.99, False), (-1.5, False), (2, True), (-2, True), (5, True)])
-def test_consultas_precisam_de_duas_horas_de_distancia(cliente, colaborador, paciente_atendido, diferenca, aceito):
+@pytest.mark.parametrize(
+    "diferenca, aceito",
+    [(0, False), (15, False), (29, False), (-20, False), (30, True), (-30, True), (45, True), (120, True)],
+)
+def test_consultas_precisam_de_trinta_minutos_de_distancia(cliente, colaborador, paciente_atendido, diferenca, aceito):
     base = _agendar(cliente, colaborador, paciente_atendido, 48)
     assert base.status_code == 201
     data_base = datetime.fromisoformat(base.json()["data_hora"])
     resposta = cliente.post(
         "/appointments",
-        json={"paciente_id": paciente_atendido["usuario"]["id"], "data_hora": (data_base + timedelta(hours=diferenca)).isoformat()},
+        json={"paciente_id": paciente_atendido["usuario"]["id"], "data_hora": (data_base + timedelta(minutes=diferenca)).isoformat()},
         headers=colaborador["headers"],
     )
     assert resposta.status_code == (201 if aceito else 409), resposta.text
     if not aceito:
-        assert "a menos de 2 horas" in resposta.json()["detail"]
+        assert "a menos de 30 minutos" in resposta.json()["detail"]
 
 
 def test_consulta_cancelada_libera_o_horario(cliente, colaborador, paciente_atendido):
@@ -126,9 +129,27 @@ def test_consulta_cancelada_libera_o_horario(cliente, colaborador, paciente_aten
 
 
 def test_intervalo_minimo_e_configuravel(cliente, colaborador, paciente_atendido, config_teste, monkeypatch):
-    monkeypatch.setattr(config_teste, "horas_entre_agendamentos", 1)
+    monkeypatch.setattr(config_teste, "minutos_entre_agendamentos", 90)
     assert _agendar(cliente, colaborador, paciente_atendido, 48).status_code == 201
-    assert _agendar(cliente, colaborador, paciente_atendido, 49).status_code == 201
+    conflito = _agendar(cliente, colaborador, paciente_atendido, 49)
+    assert conflito.status_code == 409
+    assert "a menos de 1 hora e 30 minutos" in conflito.json()["detail"]
+    assert _agendar(cliente, colaborador, paciente_atendido, 49.5).status_code == 201
+
+
+@pytest.mark.parametrize("quem", ["medico", "colaborador"])
+def test_consulta_realizada_libera_o_horario_na_hora(cliente, medico, colaborador, paciente_atendido, quem):
+    """Consulta das 14h marcada como realizada às 14h10: já dá para agendar às 14h15."""
+    equipe = {"medico": medico, "colaborador": colaborador}[quem]
+    anterior = _agendar(cliente, equipe, paciente_atendido, 1).json()
+    _mover_para_o_passado(anterior["id"], horas=10 / 60)
+
+    # Ainda agendada, ela ocupa o horário: 5 minutos à frente fica a menos de 30 minutos dela
+    assert _agendar(cliente, equipe, paciente_atendido, 5 / 60).status_code == 409
+
+    marcada = cliente.patch(f"/appointments/{anterior['id']}/status", json={"status": "realizada"}, headers=equipe["headers"])
+    assert marcada.status_code == 200, marcada.text
+    assert _agendar(cliente, equipe, paciente_atendido, 5 / 60).status_code == 201
 
 
 def test_remarcar_valida_o_novo_horario_ignorando_a_propria_consulta(cliente, colaborador, paciente_atendido):
@@ -141,8 +162,8 @@ def test_remarcar_valida_o_novo_horario_ignorando_a_propria_consulta(cliente, co
     )
     assert remarcada.status_code == 200, remarcada.text
     assert datetime.fromisoformat(remarcada.json()["data_hora"]) == data + timedelta(hours=1)
-    # Mas não pode ficar a menos de 2 horas da outra
-    conflito = cliente.patch(f"/appointments/{primeira['id']}", json={"data_hora": _em(59)}, headers=colaborador["headers"])
+    # Mas não pode ficar a menos de 30 minutos da outra
+    conflito = cliente.patch(f"/appointments/{primeira['id']}", json={"data_hora": _em(59.75)}, headers=colaborador["headers"])
     assert conflito.status_code == 409
     passado = cliente.patch(f"/appointments/{primeira['id']}", json={"data_hora": _em(-3)}, headers=colaborador["headers"])
     assert passado.status_code == 422

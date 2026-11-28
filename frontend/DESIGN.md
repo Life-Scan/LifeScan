@@ -160,8 +160,8 @@ pelo horário de início).
   é de um tipo, e o tipo vem das regras do backend:
   - **Ocupada:** tem consulta.
   - **Livre:** é um botão, e o clique agenda naquele horário.
-  - **Indisponível:** fica a menos de 2h de uma consulta agendada (listras e texto "intervalo mínimo";
-    a constante espelha `APPOINTMENT_MIN_GAP_HOURS`, quem valida é o backend).
+  - **Indisponível:** fica a menos de 30 min de uma consulta agendada (listras e texto "intervalo mínimo";
+    a constante espelha `APPOINTMENT_MIN_GAP_MINUTES`, quem valida é o backend).
   - **Passada:** horários passados sem consulta viram uma linha só ("07:00–13:30 · horários passados").
   - Linhas em fluxo normal (não blocos absolutos), então nada se sobrepõe.
 - **Blocos:** horário de início, paciente, observação e status com etiqueta. A cor segue o status:

@@ -72,12 +72,27 @@ def _garantir_acompanhamento_ativo(acompanhamento: Acompanhamento) -> None:
         )
 
 
+def _descrever_minutos(minutos: int) -> str:
+    """30 -> "30 minutos"; 60 -> "1 hora"; 90 -> "1 hora e 30 minutos"."""
+    horas, resto = divmod(minutos, 60)
+    partes = []
+    if horas:
+        partes.append(f"{horas} hora{'s' if horas > 1 else ''}")
+    if resto or not horas:
+        partes.append(f"{resto} minuto{'s' if resto != 1 else ''}")
+    return " e ".join(partes)
+
+
 def _validar_horario(sessao: Session, data_hora: datetime, ignorar_id: int | None = None) -> None:
-    """O horário precisa ser futuro e ficar a pelo menos o intervalo mínimo das outras consultas agendadas."""
+    """O horário precisa ser futuro e ficar a pelo menos o intervalo mínimo das outras consultas agendadas.
+
+    Só consultas ainda agendadas ocupam horário: uma realizada, com falta ou cancelada libera na hora
+    qualquer horário futuro (ex.: consulta das 14h marcada como realizada às 14h10 libera as 14h15).
+    """
     if data_hora <= agora_utc():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Escolha uma data e hora futuras.")
-    horas = obter_configuracoes().horas_entre_agendamentos
-    intervalo = timedelta(hours=horas)
+    minutos = obter_configuracoes().minutos_entre_agendamentos
+    intervalo = timedelta(minutes=minutos)
     consulta = select(Agendamento.id).where(
         Agendamento.status == StatusAgendamento.agendada,
         # Estritamente dentro do intervalo: exatamente no limite é aceito
@@ -89,7 +104,7 @@ def _validar_horario(sessao: Session, data_hora: datetime, ignorar_id: int | Non
     if sessao.scalar(consulta.limit(1)) is not None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"Já existe uma consulta agendada a menos de {horas} horas deste horário. Escolha outro horário.",
+            f"Já existe uma consulta agendada a menos de {_descrever_minutos(minutos)} deste horário. Escolha outro horário.",
         )
 
 

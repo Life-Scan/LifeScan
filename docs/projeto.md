@@ -169,8 +169,9 @@ email e o chat entre médico e paciente.
 - Só pode ser agendado o paciente que **já passou pela primeira consulta**: conta ativa, acompanhamento ativo e
   ao menos uma consulta registrada. Ele não precisa ter entrado no sistema.
 - Não há duração nem grade de horários: a data e a hora são livres, mas duas consultas agendadas precisam ficar
-  a pelo menos **2 horas** uma da outra (`APPOINTMENT_MIN_GAP_HOURS`). Exatamente 2 horas é aceito; consultas
-  canceladas, realizadas ou com falta não ocupam o horário.
+  a pelo menos **30 minutos** uma da outra (`APPOINTMENT_MIN_GAP_MINUTES`). Exatamente 30 minutos é aceito;
+  consultas canceladas, realizadas ou com falta não ocupam o horário. Assim, uma consulta marcada como
+  realizada antes de completar 30 minutos libera na hora qualquer horário futuro.
 - Situações: `agendada`, `realizada`, `cancelada`, `faltou`. Só a consulta agendada pode ser remarcada ou mudar
   de situação; cancelar vale a qualquer momento, realizada e falta só depois do horário. As demais são finais.
 - O colaborador vê do paciente só o nome e o email. O paciente vê as próprias consultas no painel; o parceiro
