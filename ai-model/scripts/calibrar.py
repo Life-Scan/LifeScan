@@ -186,22 +186,34 @@ def _avaliar(amostras: list[dict], verdadeiros: list[str], limiares: dict[str, f
     return f1, acuracia
 
 
+def _pontos_medios(valores) -> list[float]:
+    """Candidatos de limiar: o ponto médio entre cada par de valores observados.
+
+    Para uma regra de um limiar só, o ponto médio entre dois valores vizinhos é a
+    única escolha que separa exatamente aqueles dois valores — então o conjunto de
+    pontos médios cobre todas as partições possíveis do conjunto de treino. Uma
+    grade por quantis deixa buracos: no brilho, os quantis saltavam de 231,8 para
+    242,6 e nenhum candidato caía no vão onde estão as fotos estouradas.
+    """
+    ordenados = np.unique(np.asarray(list(valores), dtype=float))
+    return [float((menor + maior) / 2) for menor, maior in zip(ordenados, ordenados[1:])]
+
+
 def calibrar(amostras: list[dict]) -> dict[str, float | int]:
     """Busca coordenada dos 6 limiares maximizando o F1 macro no conjunto de treino."""
-    nitidezes = np.array([amostra["nitidez"] for amostra in amostras])
-    brilhos = np.array([amostra["brilho"] for amostra in amostras])
-    alturas_texto = np.array([amostra["altura_texto_relativa"] for amostra in amostras])
     verdadeiros = [amostra["classe"] for amostra in amostras]
 
     grade_candidatos: dict[str, list[float | int]] = {
-        "nitidez_minima": [float(v) for v in np.unique(np.quantile(nitidezes, np.linspace(0.02, 0.65, 25)))],
-        "brilho_minimo": [float(v) for v in np.unique(np.quantile(brilhos, np.linspace(0.02, 0.42, 15)))],
-        "brilho_maximo": [float(v) for v in np.unique(np.quantile(brilhos, np.linspace(0.58, 0.98, 15)))],
-        "resolucao_minima_px": [400, 500, 600, 700, 800, 900],
-        "altura_texto_relativa_minima": [
-            float(v) for v in np.unique(np.quantile(alturas_texto, np.linspace(0.01, 0.20, 20)))
-        ],
-        "angulo_maximo": [4.0, 6.0, 8.0, 10.0, 12.0, 15.0, 20.0],
+        "nitidez_minima": _pontos_medios(amostra["nitidez"] for amostra in amostras),
+        "brilho_minimo": _pontos_medios(amostra["brilho"] for amostra in amostras),
+        "brilho_maximo": _pontos_medios(amostra["brilho"] for amostra in amostras),
+        "resolucao_minima_px": sorted(
+            {int(valor) for valor in _pontos_medios(amostra["resolucao_px"] for amostra in amostras)}
+        ),
+        "altura_texto_relativa_minima": _pontos_medios(
+            amostra["altura_texto_relativa"] for amostra in amostras
+        ),
+        "angulo_maximo": _pontos_medios(abs(float(amostra["angulo"])) for amostra in amostras),
     }
 
     melhor: dict[str, float | int] = dict(LIMIARES_INICIAIS)
