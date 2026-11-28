@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { mensagemDeErro } from '../api/cliente'
+import { CampoEmail } from '../components/CamposMascarados'
 import {
   BOTAO_ACESSO,
   BOTAO_ACESSO_SECUNDARIO,
@@ -54,11 +55,11 @@ export default function Login() {
           id="email"
           rotulo="Email"
           icone={Mail}
-          type="email"
+          campo={CampoEmail}
           autoComplete="email"
           placeholder="voce@exemplo.com"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={setEmail}
           required
           autoFocus
         />

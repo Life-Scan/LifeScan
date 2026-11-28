@@ -197,15 +197,19 @@ export const BOTAO_ACESSO_SECUNDARIO =
   '[&>svg]:transition-[translate] [&>svg]:duration-150 [&>svg]:ease-saida hover:[&>svg]:translate-x-[3px] ' +
   'motion-reduce:hover:[&>svg]:translate-x-0'
 
-/** Campo com ícone à esquerda. As demais props vão para o <input>. */
-export function CampoAcesso({ id, rotulo, icone, ...propsInput }) {
+/**
+ * Campo com ícone à esquerda. As demais props vão para o campo, que é um <input> ou o componente
+ * passado em `campo` (ex.: CampoEmail, com a máscara de email de CamposMascarados).
+ */
+export function CampoAcesso({ id, rotulo, icone, campo = 'input', ...propsInput }) {
   const Icone = icone
+  const Campo = campo
   return (
     <div>
       <label htmlFor={id} className={ROTULO}>{rotulo}</label>
       <div className="relative">
         <Icone size={18} aria-hidden="true" className={ICONE_CAMPO} />
-        <input id={id} {...propsInput} className={cn(CAMPO, 'pr-4')} />
+        <Campo id={id} {...propsInput} className={cn(CAMPO, 'pr-4')} />
       </div>
     </div>
   )

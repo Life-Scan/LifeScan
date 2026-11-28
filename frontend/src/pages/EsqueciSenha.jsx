@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { mensagemDeErro } from '../api/cliente'
 import { esqueciSenha } from '../api/servicos'
+import { CampoEmail } from '../components/CamposMascarados'
 import { BOTAO_ACESSO, BOTAO_ACESSO_SECUNDARIO, CampoAcesso, CartaoAcesso, LinkAcesso } from '../components/TelaAcesso'
 import { Alerta, estilos as ui } from '../components/ui'
 
@@ -50,11 +51,11 @@ export default function EsqueciSenha() {
             id="email"
             rotulo="Email da sua conta"
             icone={Mail}
-            type="email"
+            campo={CampoEmail}
             autoComplete="email"
             placeholder="voce@exemplo.com"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={setEmail}
             required
             autoFocus
           />
