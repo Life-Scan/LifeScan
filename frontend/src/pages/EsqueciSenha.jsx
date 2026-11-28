@@ -1,9 +1,9 @@
+import { ArrowLeft, KeyRound, Mail } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 
 import { mensagemDeErro } from '../api/cliente'
 import { esqueciSenha } from '../api/servicos'
-import TelaAcesso from '../components/TelaAcesso'
+import { BOTAO_ACESSO, BOTAO_ACESSO_SECUNDARIO, CampoAcesso, CartaoAcesso, LinkAcesso } from '../components/TelaAcesso'
 import { Alerta, estilos as ui } from '../components/ui'
 
 export default function EsqueciSenha() {
@@ -27,10 +27,10 @@ export default function EsqueciSenha() {
   }
 
   return (
-    <TelaAcesso
-      slogan="Vamos enviar uma senha provisória para o seu email."
-      titulo="Esqueci minha senha"
-      rodape={!confirmacao && <Link to="/login">Voltar para o login</Link>}
+    <CartaoAcesso
+      icone={KeyRound}
+      titulo="Esqueci a senha"
+      subtitulo="Vamos enviar uma senha provisória para o seu email."
     >
       {confirmacao ? (
         <div className={ui.formulario}>
@@ -39,30 +39,34 @@ export default function EsqueciSenha() {
             Entre com a senha provisória recebida; em seguida você escolhe uma nova senha. Sua senha antiga
             continua valendo até lá.
           </p>
-          <Link to="/login" className={ui.botao}>
+          <LinkAcesso to="/login" className={BOTAO_ACESSO}>
             Voltar para o login
-          </Link>
+          </LinkAcesso>
         </div>
       ) : (
-        <form className={ui.formulario} onSubmit={aoEnviar}>
+        <form className="grid gap-4" onSubmit={aoEnviar}>
           <Alerta tipo="erro">{erro}</Alerta>
-          <div>
-            <label htmlFor="email">Email da sua conta</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoFocus
-            />
-          </div>
-          <button type="submit" className={ui.botao} disabled={enviando}>
+          <CampoAcesso
+            id="email"
+            rotulo="Email da sua conta"
+            icone={Mail}
+            type="email"
+            autoComplete="email"
+            placeholder="voce@exemplo.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
+          <button type="submit" className={BOTAO_ACESSO} disabled={enviando}>
             {enviando ? 'Enviando…' : 'Enviar senha provisória'}
           </button>
+          <LinkAcesso to="/login" className={`${BOTAO_ACESSO_SECUNDARIO} mt-3`}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            Voltar para o login
+          </LinkAcesso>
         </form>
       )}
-    </TelaAcesso>
+    </CartaoAcesso>
   )
 }

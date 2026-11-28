@@ -2,6 +2,7 @@ import { Handshake, IdCard, LayoutDashboard, LogOut, Route, Users } from 'lucide
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../context/AuthContext'
+import LogoBatimento from './LogoBatimento'
 import { Avatar } from './ui'
 
 const ROTULOS_TIPO = { medico: 'Médico(a)', paciente: 'Paciente', colaborador: 'Colaborador(a)' }
@@ -46,19 +47,7 @@ export default function Layout() {
            * Só o traço do batimento (o do favicon, sem a caixa), com brilho e um pulso que percorre a
            * linha (index.css, .logo-batimento). Nome embaixo; na barra do topo (até 900px) lado a lado.
            */}
-          <svg
-            viewBox="3 7 26 18"
-            width="52"
-            height="36"
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="logo-batimento overflow-visible ate-900:h-6 ate-900:w-[35px]"
-            aria-hidden="true"
-          >
-            <path d="M5 17h5l3-7 5 13 3-6h6" pathLength="100" stroke="var(--cor-menu-destaque)" strokeOpacity="0.45" strokeWidth="2.4" />
-            <path d="M5 17h5l3-7 5 13 3-6h6" pathLength="100" stroke="#fff" strokeWidth="2.6" className="logo-batimento-pulso" />
-          </svg>
+          <LogoBatimento className="ate-900:h-6 ate-900:w-[35px]" />
           LifeScan
         </NavLink>
 
