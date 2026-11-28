@@ -1,3 +1,4 @@
+import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -5,6 +6,7 @@ import { mensagemDeErro } from '../api/cliente'
 import { CampoEmail } from '../components/CamposMascarados'
 import { Alerta } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { useTema } from '../context/TemaContext'
 
 /*
  * Visual próprio de "porta de entrada" (ver DESIGN.md, Exceções conhecidas): painel verde-escuro à
@@ -12,13 +14,14 @@ import { useAuth } from '../context/AuthContext'
  * coluna só, sem as etapas e sem o símbolo.
  */
 const SOBRETITULO = 'text-[10px] font-bold tracking-[2px]'
-const ROTULO = 'mb-2 text-[13px] font-semibold text-[#304c44]'
+const ROTULO = 'mb-2 text-[13px] font-semibold text-[#304c44] dark:text-texto'
 const CAMPO =
-  'min-h-[52px] py-[13px] pl-[15px] border-[#d8e3de] rounded-[10px] bg-[#fcfefd] text-[14px] placeholder:text-[#7d8d86]'
+  'min-h-[52px] py-[13px] pl-[15px] border-[#d8e3de] dark:border-borda-forte rounded-[10px] bg-[#fcfefd] dark:bg-superficie-suave text-[14px] placeholder:text-[#7d8d86] dark:placeholder:text-texto-apagado'
 const NUMERO_ETAPA = 'mb-[5px] block text-[10px] tracking-[1px] text-[#aad5c9]'
 
 export default function Login() {
   const { entrar } = useAuth()
+  const { ehEscuro, alternarTema } = useTema()
   const navegar = useNavigate()
   const local = useLocation()
   const [parametros] = useSearchParams()
@@ -88,12 +91,22 @@ export default function Login() {
         </section>
 
         <section
-          className="grid place-items-center bg-white px-[52px] py-[55px] ate-900:px-[30px] ate-900:py-10 ate-680:px-7 ate-680:py-[34px]"
+          className="relative grid place-items-center bg-superficie px-[52px] py-[55px] ate-900:px-[30px] ate-900:py-10 ate-680:px-7 ate-680:py-[34px]"
           aria-labelledby="titulo-login"
         >
+          <button
+            type="button"
+            onClick={alternarTema}
+            title={ehEscuro ? 'Tema claro' : 'Tema escuro'}
+            aria-label={ehEscuro ? 'Ativar tema claro' : 'Ativar tema escuro'}
+            aria-pressed={ehEscuro}
+            className="absolute top-4 right-4 inline-grid size-9 cursor-pointer place-items-center rounded-raio-pequeno border border-borda bg-superficie-suave text-texto-suave transition-[background,color,border-color] duration-150 hover:border-borda-forte hover:text-texto"
+          >
+            {ehEscuro ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          </button>
           <div className="w-full max-w-[360px]">
             <span
-              className="mb-[26px] inline-flex rounded-[18px] border border-[#dcece5] bg-[#f0f7f4] p-2 ate-680:hidden"
+              className="mb-[26px] inline-flex rounded-[18px] border border-[#dcece5] bg-[#f0f7f4] p-2 dark:border-primaria-borda dark:bg-primaria-clara ate-680:hidden"
               aria-hidden="true"
             >
               <img src="/favicon.svg" alt="" width="48" height="48" />
@@ -101,11 +114,11 @@ export default function Login() {
             <p className={`${SOBRETITULO} text-primaria`}>BEM-VINDO AO LIFESCAN</p>
             <h1
               id="titulo-login"
-              className="mt-[14px] text-[34px] leading-[1.2] font-[650] tracking-[-1.2px] text-[#173c36] ate-680:text-[30px]"
+              className="mt-[14px] text-[34px] leading-[1.2] font-[650] tracking-[-1.2px] text-[#173c36] dark:text-texto ate-680:text-[30px]"
             >
               Vamos continuar<br />seu acompanhamento?
             </h1>
-            <p className="mt-[14px] text-[14px] leading-[1.65] text-[#687b75]">Entre na sua conta para acompanhar seu cuidado.</p>
+            <p className="mt-[14px] text-[14px] leading-[1.65] text-[#687b75] dark:text-texto-suave">Entre na sua conta para acompanhar seu cuidado.</p>
             <form className="mt-8 grid gap-[22px]" onSubmit={aoEnviar}>
               {parametros.get('sessao') === 'expirada' && !erro && (
                 <Alerta tipo="info">Sua sessão expirou. Entre novamente.</Alerta>
