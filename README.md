@@ -6,7 +6,7 @@ O paciente acompanha o que precisa fazer; parceiros (nutricionista, fisioterapeu
 colaboram com documentos da sua área.
 
 - **Backend:** Python + FastAPI, SQLAlchemy 2.0, Alembic, MySQL (`/backend`)
-- **Frontend:** React + Vite + React Router + Axios, estilos com CSS Modules e ícones `lucide-react` (`/frontend`)
+- **Frontend:** React 19 + Vite + React Router + Axios, Tailwind 4 + shadcn/Radix e ícones `lucide-react` (`/frontend`)
 - **Especificação e decisões:** [`docs/projeto.md`](docs/projeto.md)
 - **Diagramas:** [`docs/diagramas.md`](docs/diagramas.md)
 

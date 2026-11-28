@@ -58,6 +58,7 @@ com prazo, documentos e uma linha do tempo.
 | RF32 | O médico e o colaborador agendam, remarcam e cancelam consultas e, depois do horário, registram se ela foi realizada ou se o paciente faltou. | Implementado |
 | RF33 | O paciente vê no painel as próximas consultas agendadas para ele. | Implementado |
 | RF34 | O médico edita (título e categoria) e exclui qualquer documento; o parceiro atribuído, só os próprios envios. Paciente e colaborador não alteram documentos. | Implementado |
+| RF35 | Antes do envio de um documento, se o arquivo for imagem, o sistema consulta o componente de IA e mostra um aviso orientativo quando a foto não estiver legível (borrada, escura/estourada, pequena, longe demais ou inclinada). O envio nunca é bloqueado. | Implementado |
 
 Removidos em relação à primeira versão: cadastro público, vínculo médico-paciente por busca de
 email e o chat entre médico e paciente.
@@ -82,6 +83,7 @@ email e o chat entre médico e paciente.
 | RNF14 | "Esqueci minha senha" responde igual para email existente ou não. |
 | RNF15 | Datas gravadas em UTC com microssegundos; a API devolve as datas com fuso explícito. |
 | RNF16 | Interface, mensagens de erro, código, tabelas e JSON em português; caminhos HTTP e variáveis do `.env` em inglês. |
+| RNF17 | A verificação de qualidade processa a imagem em memória, não persiste a foto e não a envia a serviços externos. A classificação usa os limiares de `ai-model/models/limiares.json`; se o componente falhar, o envio segue sem aviso. |
 
 ## Decisões tomadas
 
@@ -178,7 +180,7 @@ email e o chat entre médico e paciente.
   não acessa a agenda.
 
 ### Frontend
-- React + Vite em JavaScript, React Router, Axios; estilos com CSS Modules; ícones `lucide-react`.
+- React 19 + Vite em JavaScript, React Router, Axios; Tailwind 4 + shadcn/Radix; ícones `lucide-react`.
 - O sistema visual (variáveis, componentes, status → cor, regras para telas novas) está em
   [frontend/DESIGN.md](../frontend/DESIGN.md).
 - Menu lateral em telas largas e barra no topo em telas estreitas.
