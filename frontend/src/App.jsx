@@ -10,7 +10,6 @@ import Acompanhamento from './pages/acompanhamento/Acompanhamento'
 import Acompanhamentos from './pages/Acompanhamentos'
 import Login from './pages/Login'
 import NaoEncontrada from './pages/NaoEncontrada'
-import NovoAcompanhamento from './pages/NovoAcompanhamento'
 import Painel from './pages/Painel'
 import Usuarios from './pages/Usuarios'
 
@@ -50,7 +49,8 @@ export default function App() {
             <Route path="/parceiros" element={<Usuarios tipo="parceiro" />} />
             <Route path="/colaboradores" element={<Usuarios tipo="colaborador" />} />
             <Route path="/usuarios" element={<Navigate to="/pacientes" replace />} />
-            <Route path="/acompanhamentos/novo" element={<NovoAcompanhamento />} />
+            {/* A antiga página virou o modal da lista (Acompanhamentos.jsx, ?novo) */}
+            <Route path="/acompanhamentos/novo" element={<Navigate to="/acompanhamentos?novo" replace />} />
           </Route>
 
           <Route path="*" element={<NaoEncontrada />} />
