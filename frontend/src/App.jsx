@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import Layout from './components/Layout'
 import RotaProtegida from './components/RotaProtegida'
+import { RotasAcessoVisitante } from './components/TelaAcesso'
 import { useAuth } from './context/AuthContext'
 import DefinirSenha from './pages/DefinirSenha'
 import EsqueciSenha from './pages/EsqueciSenha'
@@ -23,9 +24,12 @@ function SomenteVisitante({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<SomenteVisitante><Login /></SomenteVisitante>} />
+      {/* Moldura compartilhada: na troca entre login e "esqueci a senha" os painéis deslizam (TelaAcesso) */}
+      <Route element={<SomenteVisitante><RotasAcessoVisitante /></SomenteVisitante>}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+      </Route>
       <Route path="/cadastro" element={<Navigate to="/login" replace />} />
-      <Route path="/esqueci-senha" element={<SomenteVisitante><EsqueciSenha /></SomenteVisitante>} />
 
       <Route element={<RotaProtegida />}>
         {/* Fora do Layout: no primeiro acesso a pessoa só pode definir a senha */}
