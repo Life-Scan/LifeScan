@@ -148,48 +148,48 @@
 }
 
 .dark {
-  --cor-fundo: #0b1312;
-  --cor-superficie: #111c1a;
-  --cor-superficie-suave: #162522;
-  --cor-borda: #213531;
-  --cor-borda-forte: #2d4641;
-  --cor-texto: #e7f0ed;
-  --cor-texto-suave: #9eb3ac;
-  --cor-texto-apagado: #6d837c;
-  --cor-veu: rgb(4 10 9 / 68%);
-  --cor-esqueleto: #192926;
-  --cor-esqueleto-brilho: rgb(255 255 255 / 7%);
+  --cor-fundo: #0f1115;
+  --cor-superficie: #171a20;
+  --cor-superficie-suave: #1f242c;
+  --cor-borda: #2a303a;
+  --cor-borda-forte: #39414e;
+  --cor-texto: #eef1f4;
+  --cor-texto-suave: #a0a8b3;
+  --cor-texto-apagado: #6e7785;
+  --cor-veu: rgb(0 0 0 / 68%);
+  --cor-esqueleto: #222730;
+  --cor-esqueleto-brilho: rgb(255 255 255 / 6%);
 
-  --cor-primaria: #14968a;
-  --cor-primaria-escura: #0f766e;
-  --cor-primaria-clara: #133531;
-  --cor-primaria-suave: #102926;
-  --cor-primaria-borda: #1f544d;
-  --cor-primaria-anel: rgb(20 150 138 / 22%);
+  --cor-primaria: #18a093;
+  --cor-primaria-escura: #128378;
+  --cor-primaria-clara: #152b29;
+  --cor-primaria-suave: #132221;
+  --cor-primaria-borda: #234d48;
+  --cor-primaria-anel: rgb(24 160 147 / 24%);
 
-  --cor-perigo: #f26d61;
-  --cor-perigo-escura: #d94c40;
-  --cor-perigo-clara: #331716;
-  --cor-perigo-suave: #261414;
-  --cor-perigo-borda: #612724;
-  --cor-perigo-borda-suave: #522320;
-  --cor-alerta: #f0b44c;
-  --cor-alerta-clara: #31240e;
-  --cor-alerta-borda: #634819;
-  --cor-sucesso: #4cc37c;
-  --cor-sucesso-clara: #112b1c;
-  --cor-sucesso-borda: #1f5335;
-  --cor-info: #68a7f0;
-  --cor-info-clara: #14253b;
-  --cor-info-borda: #24456e;
+  --cor-perigo: #f2746b;
+  --cor-perigo-escura: #d95248;
+  --cor-perigo-clara: #2e1918;
+  --cor-perigo-suave: #241616;
+  --cor-perigo-borda: #5b2b28;
+  --cor-perigo-borda-suave: #4c2523;
+  --cor-alerta: #eab34d;
+  --cor-alerta-clara: #2b2213;
+  --cor-alerta-borda: #57431f;
+  --cor-sucesso: #4ec580;
+  --cor-sucesso-clara: #14281d;
+  --cor-sucesso-borda: #224a34;
+  --cor-info: #6aa9f0;
+  --cor-info-clara: #162336;
+  --cor-info-borda: #274267;
 
-  --cor-menu: #083b38;
-  --cor-menu-luz: #166a5c;
-  --cor-faixa-aberta: #1a4b47;
+  --cor-menu: #0c3d3a;
+  --cor-menu-luz: #19685c;
+  --cor-faixa-aberta: #174945;
 
-  --sombra: 0 1px 2px rgb(0 0 0 / 28%), 0 4px 12px rgb(0 0 0 / 20%);
-  --sombra-hover: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 28px rgb(0 0 0 / 28%);
-  --sombra-elevada: 0 12px 32px rgb(0 0 0 / 48%);
+  --sombra: 0 1px 2px rgb(0 0 0 / 32%), 0 4px 12px rgb(0 0 0 / 22%);
+  --sombra-hover: 0 2px 6px rgb(0 0 0 / 40%), 0 12px 28px rgb(0 0 0 / 30%);
+  --sombra-elevada: 0 12px 32px rgb(0 0 0 / 52%);
 
   color-scheme: dark;
 }

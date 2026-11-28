@@ -47,8 +47,8 @@ export default function Login() {
   }
 
   return (
-    <main className="grid min-h-svh place-items-center bg-[#edf3f1] p-10 ate-900:p-6 ate-680:block ate-680:bg-white ate-680:p-0">
-      <div className="grid w-full max-w-[1120px] min-h-[710px] grid-cols-[1fr_1fr] overflow-hidden rounded-[28px] border border-[#dce7e2] shadow-[0_24px_80px_#183e3020] ate-680:min-h-svh ate-680:grid-cols-[1fr] ate-680:rounded-none ate-680:border-0 ate-680:shadow-none">
+    <main className="grid min-h-svh place-items-center bg-fundo p-10 ate-900:p-6 ate-680:block ate-680:bg-superficie ate-680:p-0">
+      <div className="grid w-full max-w-[1120px] min-h-[710px] grid-cols-[1fr_1fr] overflow-hidden rounded-[28px] border border-[#dce7e2] shadow-[0_24px_80px_#183e3020] dark:border-borda dark:shadow-[0_24px_80px_rgb(0_0_0_/_55%)] ate-680:min-h-svh ate-680:grid-cols-[1fr] ate-680:rounded-none ate-680:border-0 ate-680:shadow-none">
         <section
           className="relative flex flex-col p-12 text-white bg-menu [background-image:radial-gradient(ellipse_at_100%_100%,var(--cor-menu-luz)_0,transparent_65%)] ate-900:p-9 ate-680:px-7 ate-680:pt-[26px] ate-680:pb-[30px]"
           aria-labelledby="titulo-apresentacao"
@@ -176,7 +176,7 @@ export default function Login() {
             <p className="mt-3 text-center text-[12px] leading-[1.6] text-texto-suave">
               O acesso é criado pelo seu médico. Se você recebeu um email com uma senha provisória, use-a aqui.
             </p>
-            <p className="mt-[42px] border-t border-[#e8efeb] pt-[22px] text-center text-[11px] text-[#687b75] ate-680:mt-[30px]">
+            <p className="mt-[42px] border-t border-[#e8efeb] pt-[22px] text-center text-[11px] text-[#687b75] dark:border-borda dark:text-texto-suave ate-680:mt-[30px]">
               Seu cuidado tem continuidade aqui.
             </p>
           </div>
