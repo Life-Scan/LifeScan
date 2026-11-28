@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import Layout from './components/Layout'
 import RotaProtegida from './components/RotaProtegida'
+import { RotasAcessoVisitante } from './components/TelaAcesso'
 import { useAuth } from './context/AuthContext'
 import DefinirSenha from './pages/DefinirSenha'
 import EsqueciSenha from './pages/EsqueciSenha'
@@ -9,7 +10,6 @@ import Acompanhamento from './pages/acompanhamento/Acompanhamento'
 import Acompanhamentos from './pages/Acompanhamentos'
 import Login from './pages/Login'
 import NaoEncontrada from './pages/NaoEncontrada'
-import NovoAcompanhamento from './pages/NovoAcompanhamento'
 import Painel from './pages/Painel'
 import Usuarios from './pages/Usuarios'
 
@@ -23,9 +23,12 @@ function SomenteVisitante({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<SomenteVisitante><Login /></SomenteVisitante>} />
+      {/* Moldura compartilhada: na troca entre login e "esqueci a senha" os painéis deslizam (TelaAcesso) */}
+      <Route element={<SomenteVisitante><RotasAcessoVisitante /></SomenteVisitante>}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+      </Route>
       <Route path="/cadastro" element={<Navigate to="/login" replace />} />
-      <Route path="/esqueci-senha" element={<SomenteVisitante><EsqueciSenha /></SomenteVisitante>} />
 
       <Route element={<RotaProtegida />}>
         {/* Fora do Layout: no primeiro acesso a pessoa só pode definir a senha */}
@@ -46,7 +49,8 @@ export default function App() {
             <Route path="/parceiros" element={<Usuarios tipo="parceiro" />} />
             <Route path="/colaboradores" element={<Usuarios tipo="colaborador" />} />
             <Route path="/usuarios" element={<Navigate to="/pacientes" replace />} />
-            <Route path="/acompanhamentos/novo" element={<NovoAcompanhamento />} />
+            {/* A antiga página virou o modal da lista (Acompanhamentos.jsx, ?novo) */}
+            <Route path="/acompanhamentos/novo" element={<Navigate to="/acompanhamentos?novo" replace />} />
           </Route>
 
           <Route path="*" element={<NaoEncontrada />} />

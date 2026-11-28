@@ -1,8 +1,10 @@
 import { Plus, Route } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
 import { obterPagina } from '../api/servicos'
+import FormularioNovoAcompanhamento from '../components/FormularioNovoAcompanhamento'
+import Modal from '../components/Modal'
 import Paginacao from '../components/Paginacao'
 import { Avatar, ErroCarregamento, EsqueletoLista, EstadoVazio, Etiqueta, Faixa, estilos as ui } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -13,6 +15,10 @@ import { estilos } from './estilosPaginas'
 export default function Acompanhamentos() {
   const { ehMedico, ehParceiro } = useAuth()
   const [pagina, setPagina] = useState(1)
+  // O modal "Novo acompanhamento" fica na URL (?novo): /acompanhamentos/novo redireciona para cá com ele
+  // aberto, e o voltar do navegador fecha o modal
+  const [parametros, setParametros] = useSearchParams()
+  const novoAberto = ehMedico && parametros.has('novo')
   const { dados, erro, carregando } = useAtualizacaoPeriodica(() => obterPagina('/follow-ups', { pagina }), undefined, [pagina])
   const acompanhamentos = dados?.itens
   useEffect(() => { if (dados) setPagina(dados.pagina) }, [dados?.pagina])
@@ -35,13 +41,22 @@ export default function Acompanhamentos() {
             </p>
           </div>
           {ehMedico && (
-            <Link to="/acompanhamentos/novo" className={ui.botaoFaixaPrimario}>
+            <button type="button" className={ui.botaoFaixaPrimario} onClick={() => setParametros({ novo: '' })}>
               <Plus size={16} aria-hidden="true" />
               Novo acompanhamento
-            </Link>
+            </button>
           )}
         </div>
       </Faixa>
+
+      <Modal
+        aberto={novoAberto}
+        aoFechar={() => setParametros({}, { replace: true })}
+        titulo="Novo acompanhamento"
+        descricao="Abra o acompanhamento de tratamento de um paciente cadastrado."
+      >
+        <FormularioNovoAcompanhamento aoCancelar={() => setParametros({}, { replace: true })} />
+      </Modal>
 
       <ErroCarregamento erro={erro} />
       {carregando && !acompanhamentos && <EsqueletoLista avatar texto="Carregando acompanhamentos…" />}

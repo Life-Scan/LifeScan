@@ -487,12 +487,21 @@
 @theme {
   --animate-girar: girar 0.8s linear infinite;
   --animate-entrar: entrar var(--duracao-media) var(--curva-saida) backwards;
+  /* Cartão das telas de acesso (TelaAcesso): entra enquanto os painéis ainda deslizam */
+  --animate-cartao-entrar: cartao-entrar 320ms var(--curva-saida) 60ms backwards;
   --ease-saida: var(--curva-saida);
 
   @keyframes entrar {
     from {
       opacity: 0;
       transform: translateY(4px);
+    }
+  }
+
+  @keyframes cartao-entrar {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
     }
   }
 
