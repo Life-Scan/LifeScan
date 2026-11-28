@@ -21,9 +21,9 @@ import { ROTULOS_STATUS_AGENDAMENTO, formatarDataPorExtenso, formatarHora, paraC
 import { agendaEstilos } from './estilosAgenda'
 import { BlocoEsqueleto, ErroCarregamento, EstadoVazio, Etiqueta, estilos as ui } from './ui'
 
-// Espelha APPOINTMENT_MIN_GAP_HOURS do backend (padrão 2h). Só orienta a tela: quem valida é o backend.
-const HORAS_ENTRE_CONSULTAS = 2
-const INTERVALO_MS = HORAS_ENTRE_CONSULTAS * 60 * 60_000
+// Espelha APPOINTMENT_MIN_GAP_MINUTES do backend (padrão 30). Só orienta a tela: quem valida é o backend.
+const MINUTOS_ENTRE_CONSULTAS = 30
+const INTERVALO_MS = MINUTOS_ENTRE_CONSULTAS * 60_000
 const MINUTOS_POR_LINHA = 30
 // Grade padrão das 7h às 20h; estica para caber consultas fora dela
 const PRIMEIRA_HORA = 7
@@ -384,7 +384,7 @@ function LinhaHorario({ linha, agora, aoAgendar, aoAbrir }) {
         {linha.tipo === 'intervalo' && (
           <div className={cn(agendaEstilos.faixaCelula, 'h-10', agendaEstilos.hachura)}>
             {linha.primeiraDoTipo && (
-              <span className="rounded bg-superficie px-1.5 text-texto-suave">Indisponível · intervalo mínimo de {HORAS_ENTRE_CONSULTAS}h entre consultas</span>
+              <span className="rounded bg-superficie px-1.5 text-texto-suave">Indisponível · intervalo mínimo de {MINUTOS_ENTRE_CONSULTAS} min entre consultas</span>
             )}
           </div>
         )}

@@ -28,7 +28,8 @@ class Configuracoes(BaseSettings):
     tamanho_maximo_upload_mb: int = Field(30, validation_alias="MAX_UPLOAD_MB")
     dias_prazo_proximo: int = Field(3, validation_alias="DUE_SOON_DAYS")
     # Distância mínima, em horas, entre duas consultas agendadas
-    horas_entre_agendamentos: int = Field(2, ge=0, validation_alias="APPOINTMENT_MIN_GAP_HOURS")
+    # Distância mínima entre duas consultas agendadas. A antiga APPOINTMENT_MIN_GAP_HOURS é ignorada.
+    minutos_entre_agendamentos: int = Field(30, ge=0, validation_alias="APPOINTMENT_MIN_GAP_MINUTES")
 
     # Email: suporta modo "console" (terminal) e "brevo" (envio real via API Brevo)
     modo_email: str = Field("console", validation_alias="EMAIL_MODE")

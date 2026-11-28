@@ -112,7 +112,7 @@ reenvia o acesso pela tela de cada um (**Pacientes**, **Parceiros** ou **Colabor
 | `UPLOAD_DIR` | Pasta dos arquivos enviados (relativa a `backend/`) |
 | `MAX_UPLOAD_MB` | Tamanho máximo de upload (padrão 30) |
 | `DUE_SOON_DAYS` | Dias para uma solicitação ser considerada "próxima do prazo" (padrão 3) |
-| `APPOINTMENT_MIN_GAP_HOURS` | Distância mínima, em horas, entre duas consultas agendadas (padrão 2) |
+| `APPOINTMENT_MIN_GAP_MINUTES` | Distância mínima, em minutos, entre duas consultas agendadas (padrão 30) |
 | `EMAIL_MODE` | Modo de envio de email: `console` (padrão em dev) ou `smtp` (envio real) |
 | `EMAIL_FROM` | Remetente mostrado nos emails (ex: `LifeScan <contato@clinica.com>`) |
 | `SMTP_HOST` | Host do servidor SMTP (ex: `smtp.gmail.com`, `smtp.office365.com`) |
