@@ -86,8 +86,8 @@ export default function Painel() {
             <p className={estilos.subtituloFaixa}>{resumo?.frase ?? subtitulo}</p>
           </div>
         </div>
-        {carregando && !dados && <ResumosCarregando quantidade={ehMedico ? 3 : ehPaciente ? 4 : 0} />}
-        {resumo && resumo.itens.length > 0 && (
+        {carregando && !dados && <ResumosCarregando quantidade={ehMedico ? 3 : ehPaciente ? 4 : ehColaborador ? 0 : 2} />}
+        {resumo && (
           <div ref={refResumos} className={estilos.resumos} style={{ '--colunas': resumo.itens.length }}>
             {resumo.itens.map((item) => {
               const estaAberto = aberto && selecionado === item.id
@@ -107,9 +107,7 @@ export default function Painel() {
       {(ehMedico || ehColaborador) && <AgendaConsultas />}
 
       <ErroCarregamento erro={erro} />
-      {dados?.tipo_usuario === 'parceiro' && (
-        <PainelParceiro solicitacoesPendentes={dados.solicitacoes_pendentes} />
-      )}
+      {dados?.tipo_usuario === 'parceiro' && <PainelParceiro />}
       {dados?.tipo_usuario === 'paciente' && (
         <Secao id="meus-dados" titulo="Meus dados (LGPD)">
           <CardConsentimentoLgpd />
@@ -228,9 +226,40 @@ function resumoDoPainel(painel) {
   }
   if (painel.tipo_usuario === 'parceiro') {
     const pendentes = painel.solicitacoes_pendentes
+    const vazioParceiro = (
+      <>
+        Nenhuma solicitação pendente. Em <Link to="/acompanhamentos">Pacientes</Link> você consulta a anamnese de quem foi
+        atribuído a você e envia documentos.
+      </>
+    )
     return {
       frase: fraseAtencao(pendentes.length),
-      itens: [],
+      itens: [
+        {
+          id: 'pendencias',
+          icone: ClipboardList,
+          numero: pendentes.length,
+          rotulo: 'Solicitações para você',
+          tipo: 'solicitacao',
+          titulo: 'Solicitações destinadas a você',
+          conteudo: <ListaSolicitacoes solicitacoes={pendentes} vazio={vazioParceiro} mostrarPaciente />,
+        },
+        {
+          id: 'vencidas',
+          icone: TriangleAlert,
+          numero: pendentes.filter((s) => s.vencida).length,
+          rotulo: 'Vencidas',
+          tipo: 'vencida',
+          titulo: 'Solicitações vencidas',
+          conteudo: (
+            <ListaSolicitacoes
+              solicitacoes={pendentes.filter((s) => s.vencida)}
+              vazio="Nenhuma solicitação vencida."
+              mostrarPaciente
+            />
+          ),
+        },
+      ],
     }
   }
   return null
@@ -350,23 +379,32 @@ function VazioGaveta({ icone = <CircleCheck size={18} aria-hidden="true" />, chi
 
 function ItemSolicitacao({ solicitacao, indice, mostrarPaciente, mostrarDestinatario }) {
   return (
-    <li className={solicitacao.vencida ? estilos.itemGavetaDestaque : estilos.itemGaveta} style={atrasoEntrada(indice)}>
-      <div className={ui.cabecalhoItem}>
-        <Link to={linkAcompanhamento(solicitacao.acompanhamento.id, 'solicitacoes')} className={estilos.linkGaveta}>
-          {ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}
-        </Link>
-        <PrazoSolicitacao solicitacao={solicitacao} />
-      </div>
-      <p className={estilos.textoGaveta}>{solicitacao.descricao}</p>
-      <div className={estilos.metaGaveta}>
-        {mostrarPaciente && <span>{solicitacao.acompanhamento.paciente.nome}</span>}
-        <span>Prazo: {formatarDataHora(solicitacao.prazo)}</span>
-        {mostrarDestinatario && solicitacao.destinatario.tipo_usuario === 'parceiro' && (
-          <span>
-            A cargo de {solicitacao.destinatario.nome} ({solicitacao.destinatario.profissao})
-          </span>
-        )}
-      </div>
+    <li
+      className={cn(
+        solicitacao.vencida ? estilos.itemGavetaDestaque : estilos.itemGaveta,
+        'transition-[background,border-color] duration-150 hover:border-menu-destaque/45 hover:bg-menu-ativo',
+      )}
+      style={atrasoEntrada(indice)}
+    >
+      <Link
+        to={linkAcompanhamento(solicitacao.acompanhamento.id, 'solicitacoes')}
+        className="block text-inherit no-underline"
+      >
+        <div className={ui.cabecalhoItem}>
+          <span className={estilos.linkGaveta}>{ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}</span>
+          <PrazoSolicitacao solicitacao={solicitacao} />
+        </div>
+        <p className={estilos.textoGaveta}>{solicitacao.descricao}</p>
+        <div className={estilos.metaGaveta}>
+          {mostrarPaciente && <span>{solicitacao.acompanhamento.paciente.nome}</span>}
+          <span>Prazo: {formatarDataHora(solicitacao.prazo)}</span>
+          {mostrarDestinatario && solicitacao.destinatario.tipo_usuario === 'parceiro' && (
+            <span>
+              A cargo de {solicitacao.destinatario.nome} ({solicitacao.destinatario.profissao})
+            </span>
+          )}
+        </div>
+      </Link>
     </li>
   )
 }
@@ -516,130 +554,12 @@ function ListaAgendamentos({ agendamentos, vazio }) {
   )
 }
 
-function ListaSolicitacoesParceiro({ solicitacoes, vazioTitulo, vazioTexto, icone }) {
-  if (solicitacoes.length === 0) {
-    return (
-      <EstadoVazio icone={icone} titulo={vazioTitulo}>
-        {vazioTexto}
-      </EstadoVazio>
-    )
-  }
-  return (
-    <ul className={ui.lista}>
-      {solicitacoes.map((s) => (
-        <li key={s.id} className={s.vencida ? ui.itemListaDestaque : ui.itemListaSolicitacao}>
-          <div className={ui.cabecalhoItem}>
-            <Link to={linkAcompanhamento(s.acompanhamento.id, 'solicitacoes')} className={estilos.linkItem}>
-              {ROTULOS_TIPO_SOLICITACAO[s.tipo]} · {s.acompanhamento.paciente.nome}
-            </Link>
-            <PrazoSolicitacao solicitacao={s} />
-          </div>
-          <p>{s.descricao}</p>
-          <div className={cn(ui.linhaComAcoes, 'mt-2')}>
-            <span className={ui.ajuda}>Prazo: {formatarDataHora(s.prazo)}</span>
-            <div className={ui.acoes}>
-              <Link
-                to={linkAcompanhamento(s.acompanhamento.id, 'solicitacoes')}
-                className={cn(ui.botaoSecundario, ui.botaoPequeno)}
-              >
-                Ver solicitação
-              </Link>
-              <Link
-                to={linkAcompanhamento(s.acompanhamento.id, 'documentos')}
-                className={cn(ui.botao, ui.botaoPequeno)}
-              >
-                Enviar documento
-              </Link>
-            </div>
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function PainelParceiro({ solicitacoesPendentes }) {
+function PainelParceiro() {
   const { dados, erro, carregando } = useAtualizacaoPeriodica(() => obterPagina('/follow-ups', { pagina: 1 }))
-  const [abaAtiva, setAbaAtiva] = useState(null)
   const acompanhamentos = dados?.itens
-  const vencidas = solicitacoesPendentes.filter((s) => s.vencida)
-
-  const botoesResumo = [
-    {
-      id: 'pendentes',
-      icone: ClipboardList,
-      numero: solicitacoesPendentes.length,
-      rotulo: 'Solicitações para você',
-      tipo: 'solicitacao',
-      titulo: 'Solicitações destinadas a você',
-      lista: solicitacoesPendentes,
-      vazioTitulo: 'Nenhuma solicitação pendente',
-      vazioTexto: 'Quando o médico direcionar uma solicitação para você, ela aparece aqui com o prazo.',
-    },
-    {
-      id: 'vencidas',
-      icone: TriangleAlert,
-      numero: vencidas.length,
-      rotulo: 'Vencidas',
-      tipo: 'vencida',
-      titulo: 'Solicitações vencidas',
-      lista: vencidas,
-      vazioTitulo: 'Nenhuma solicitação vencida',
-      vazioTexto: 'Todas as solicitações destinadas a você estão dentro do prazo.',
-    },
-  ]
-
-  const ativo = botoesResumo.find((item) => item.id === abaAtiva) ?? null
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-4 ate-720:grid-cols-1">
-        {botoesResumo.map((item) => {
-          const aberto = abaAtiva === item.id
-          const Icone = item.icone
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-expanded={aberto}
-              aria-controls={`painel-parceiro-${item.id}`}
-              onClick={() => setAbaAtiva(aberto ? null : item.id)}
-              className={cn(
-                'flex w-full cursor-pointer items-center gap-[0.85rem] rounded-raio border bg-superficie px-5 py-4 text-left shadow-sombra transition-[border-color,background,translate] duration-150',
-                aberto
-                  ? 'border-primaria bg-primaria-suave'
-                  : 'border-borda hover:-translate-y-px hover:border-borda-forte hover:bg-superficie-suave',
-              )}
-            >
-              <span className={cn(estilos.resumoIcone, tonsResumo[item.tipo])}>
-                <Icone size={20} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[1.65rem] leading-none font-bold tabular-nums text-texto">{item.numero}</span>
-                <span className="mt-1 block text-[0.86rem] font-medium text-texto-suave">{item.rotulo}</span>
-              </span>
-              <ChevronDown
-                size={18}
-                aria-hidden="true"
-                className={cn('text-texto-suave transition-transform duration-200', aberto && 'rotate-180 text-primaria')}
-              />
-            </button>
-          )
-        })}
-      </div>
-
-      {ativo && (
-        <Secao id={`painel-parceiro-${ativo.id}`} titulo={ativo.titulo} quantidade={ativo.numero}>
-          <ListaSolicitacoesParceiro
-            solicitacoes={ativo.lista}
-            icone={ativo.icone}
-            vazioTitulo={ativo.vazioTitulo}
-            vazioTexto={ativo.vazioTexto}
-          />
-        </Secao>
-      )}
-
-      <Secao id="pacientes-parceiro" titulo="Pacientes atribuídos" quantidade={acompanhamentos?.length ?? 0}>
+    <Secao id="pacientes-parceiro" titulo="Pacientes atribuídos" quantidade={acompanhamentos?.length ?? 0}>
         <ErroCarregamento erro={erro} />
         {carregando && !acompanhamentos && <EsqueletoLista avatar itens={2} texto="Carregando pacientes…" />}
         {acompanhamentos?.length === 0 && (
@@ -684,6 +604,5 @@ function PainelParceiro({ solicitacoesPendentes }) {
           </ul>
         )}
       </Secao>
-    </>
   )
 }
