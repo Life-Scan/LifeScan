@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { ProvedorConfirmacao } from './components/Confirmacao'
 import { AuthProvider } from './context/AuthContext'
+import { TemaProvider } from './context/TemaContext'
 // Manrope hospedada no projeto (sem Google Fonts); só baixa o subconjunto de caracteres usado
 import '@fontsource-variable/manrope'
 import './index.css'
@@ -12,11 +13,13 @@ import './index.css'
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <ProvedorConfirmacao>
-          <App />
-        </ProvedorConfirmacao>
-      </AuthProvider>
+      <TemaProvider>
+        <AuthProvider>
+          <ProvedorConfirmacao>
+            <App />
+          </ProvedorConfirmacao>
+        </AuthProvider>
+      </TemaProvider>
     </BrowserRouter>
   </StrictMode>,
 )

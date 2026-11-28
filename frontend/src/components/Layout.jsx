@@ -1,7 +1,8 @@
-import { Handshake, IdCard, LayoutDashboard, LogOut, Route, Users } from 'lucide-react'
+import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sun, Users } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../context/AuthContext'
+import { useTema } from '../context/TemaContext'
 import LogoBatimento from './LogoBatimento'
 import { Avatar } from './ui'
 
@@ -25,6 +26,7 @@ const LINK_ATIVO =
 
 export default function Layout() {
   const { usuario, ehMedico, ehParceiro, ehColaborador, sair } = useAuth()
+  const { ehEscuro, alternarTema } = useTema()
   const navegar = useNavigate()
   const { pathname } = useLocation()
 
@@ -91,6 +93,16 @@ export default function Layout() {
             {/* Parceiros são identificados pela profissão (ex.: Nutricionista) */}
             <small className="truncate text-[0.78rem] text-menu-texto">{ROTULOS_TIPO[usuario.tipo_usuario] || usuario.profissao}</small>
           </span>
+          <button
+            type="button"
+            className="inline-grid size-[2.1rem] shrink-0 cursor-pointer place-items-center rounded-raio-pequeno border border-transparent bg-transparent text-menu-texto transition-[background,color] duration-150 ease-[ease] hover:bg-menu-hover hover:text-menu-texto-forte"
+            onClick={alternarTema}
+            title={ehEscuro ? 'Tema claro' : 'Tema escuro'}
+            aria-label={ehEscuro ? 'Ativar tema claro' : 'Ativar tema escuro'}
+            aria-pressed={ehEscuro}
+          >
+            {ehEscuro ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          </button>
           <button
             type="button"
             className="inline-grid size-[2.1rem] shrink-0 cursor-pointer place-items-center rounded-raio-pequeno border border-transparent bg-transparent text-menu-texto transition-[background,color] duration-150 ease-[ease] hover:bg-perigo-clara hover:text-perigo"

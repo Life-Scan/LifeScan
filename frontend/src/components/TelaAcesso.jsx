@@ -11,6 +11,9 @@
  * na troca entre elas: os painéis trocam de lado deslizando (no "esqueci", a marca fica à esquerda) e o
  * cartão sai e entra animado. Use LinkAcesso para os links entre essas telas.
  *
+ * Seguem o tema salvo (claro/escuro, TemaContext), mas não têm botão para trocar: a troca fica dentro
+ * da aplicação (menu do Layout).
+ *
  * Também exporta os campos (CampoAcesso, CampoSenhaAcesso) e os botões (BOTAO_ACESSO, BOTAO_ACESSO_SECUNDARIO).
  */
 import { Eye, EyeOff } from 'lucide-react'
@@ -37,6 +40,8 @@ export function MolduraAcesso({ invertido = false, children }) {
           'flex items-center justify-center px-6 pt-16 pb-8 min-[901px]:overflow-y-auto ate-900:order-2 ate-900:pt-14',
           // Brilhos verdes difusos sobre um degradê claro
           'bg-[radial-gradient(circle_at_4%_48%,rgb(167_227_204/55%)_0,transparent_32%),radial-gradient(circle_at_88%_78%,rgb(183_223_215/45%)_0,transparent_30%),linear-gradient(160deg,#f4f8f6,#e6efeb)]',
+          // Escuro: os mesmos brilhos, bem mais fracos, sobre o fundo do tema
+          'dark:bg-[radial-gradient(circle_at_4%_48%,rgb(24_160_147/16%)_0,transparent_32%),radial-gradient(circle_at_88%_78%,rgb(24_160_147/10%)_0,transparent_30%),linear-gradient(160deg,#13171c,#0f1115)]',
           DESLIZAR,
           invertido && 'min-[901px]:translate-x-[71.4286%]',
         )}
@@ -83,14 +88,14 @@ export function CartaoAcesso({ icone, titulo, subtitulo, rodape, children }) {
   const Icone = icone
   return (
     <div className="w-full max-w-[400px]">
-      <div className="relative rounded-[20px] border border-[#dcece5] bg-white/92 px-7 pt-12 pb-7 shadow-[0_24px_60px_rgb(11_81_77/10%)] ate-680:px-5">
+      <div className="relative rounded-[20px] border border-[#dcece5] bg-white/92 px-7 pt-12 pb-7 shadow-[0_24px_60px_rgb(11_81_77/10%)] dark:border-borda dark:bg-superficie/92 dark:shadow-[0_24px_60px_rgb(0_0_0/45%)] ate-680:px-5">
         <span
-          className="absolute -top-8 left-1/2 grid size-16 -translate-x-1/2 place-items-center rounded-full border border-[#cfe9df] bg-white text-primaria shadow-[0_10px_28px_rgb(11_81_77/14%),0_0_0_6px_rgb(255_255_255/65%)]"
+          className="absolute -top-8 left-1/2 grid size-16 -translate-x-1/2 place-items-center rounded-full border border-[#cfe9df] bg-white text-primaria shadow-[0_10px_28px_rgb(11_81_77/14%),0_0_0_6px_rgb(255_255_255/65%)] dark:border-primaria-borda dark:bg-superficie dark:shadow-[0_10px_28px_rgb(0_0_0/40%),0_0_0_6px_rgb(23_26_32/80%)]"
           aria-hidden="true"
         >
           <Icone size={27} strokeWidth={1.8} />
         </span>
-        <h1 id="titulo-acesso" className="m-0 text-center text-[1.15rem] font-extrabold tracking-[0.14em] text-menu uppercase">
+        <h1 id="titulo-acesso" className="m-0 text-center text-[1.15rem] font-extrabold tracking-[0.14em] text-menu uppercase dark:text-menu-destaque">
           {titulo}
         </h1>
         {subtitulo && <p className="mt-2 text-center text-[0.9rem] leading-[1.5] text-texto-suave">{subtitulo}</p>}
@@ -173,10 +178,11 @@ export function LinkAcesso({ to, className, children }) {
   )
 }
 
-const ROTULO = 'mb-[0.4rem] text-[0.82rem] font-semibold text-[#304c44]'
+const ROTULO = 'mb-[0.4rem] text-[0.82rem] font-semibold text-[#304c44] dark:text-texto'
 const CAMPO =
-  'min-h-[46px] rounded-[12px] border-[#dde7e3] bg-[#f6f9f8] pl-11 text-[0.93rem] placeholder:text-[#8a9a93] focus:bg-white'
-const ICONE_CAMPO = 'pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#7d8d86]'
+  'min-h-[46px] rounded-[12px] border-[#dde7e3] bg-[#f6f9f8] pl-11 text-[0.93rem] placeholder:text-[#8a9a93] focus:bg-white ' +
+  'dark:border-borda-forte dark:bg-superficie-suave dark:placeholder:text-texto-apagado dark:focus:bg-superficie'
+const ICONE_CAMPO = 'pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[#7d8d86] dark:text-texto-apagado'
 
 /** Botão principal das telas de acesso: largo, em pílula, com o verde da marca. */
 export const BOTAO_ACESSO =
@@ -194,6 +200,7 @@ export const BOTAO_ACESSO_SECUNDARIO =
   'group mx-auto inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-primaria-borda ' +
   'bg-primaria-clara px-5 text-[0.86rem] font-semibold text-primaria-escura no-underline ' +
   'transition-[background-color,border-color] duration-150 ease-[ease] hover:border-primaria hover:bg-[#d3ece6] hover:text-primaria-escura ' +
+  'dark:text-menu-destaque dark:hover:bg-[#1b3835] dark:hover:text-menu-destaque ' +
   '[&>svg]:transition-[translate] [&>svg]:duration-150 [&>svg]:ease-saida hover:[&>svg]:translate-x-[3px] ' +
   'motion-reduce:hover:[&>svg]:translate-x-0'
 
@@ -227,7 +234,7 @@ export function CampoSenhaAcesso({ id, rotulo, icone, ...propsInput }) {
         <input id={id} {...propsInput} type={visivel ? 'text' : 'password'} className={cn(CAMPO, 'pr-12')} />
         <button
           type="button"
-          className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-raio-pequeno border-0 bg-transparent text-[#7d8d86] transition-colors duration-150 hover:text-primaria"
+          className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-raio-pequeno border-0 bg-transparent text-[#7d8d86] transition-colors duration-150 hover:text-primaria dark:text-texto-apagado"
           onClick={() => setVisivel((atual) => !atual)}
           aria-label={visivel ? 'Ocultar senha' : 'Mostrar senha'}
           aria-pressed={visivel}
