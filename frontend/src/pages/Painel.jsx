@@ -1,19 +1,20 @@
-import { CalendarClock, CalendarDays, ChevronDown, CircleCheck, ClipboardList, Clock, FileText, TriangleAlert } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronDown, CircleCheck, ClipboardList, Clock, FileText, TriangleAlert, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { consentimentoLgpd, obterPendencias, revogarConsentimentoLgpd } from '../api/servicos'
+import { consentimentoLgpd, obterPagina, obterPendencias, revogarConsentimentoLgpd } from '../api/servicos'
 import { mensagemDeErro } from '../api/cliente'
 import { useConfirmar } from '../components/Confirmacao'
 import AgendaConsultas from '../components/AgendaConsultas'
 import FormularioConta from '../components/FormularioConta'
-import { Alerta, BlocoEsqueleto, ErroCarregamento, Etiqueta, Faixa, estilos as ui } from '../components/ui'
+import { Alerta, Avatar, BlocoEsqueleto, ErroCarregamento, EsqueletoLista, EstadoVazio, Etiqueta, Faixa, estilos as ui } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { cn } from '@/lib/utils'
 import { useAgora } from '../hooks/useAgora'
 import { useAtualizacaoPeriodica } from '../hooks/useAtualizacaoPeriodica'
 import {
   ROTULOS_CATEGORIA,
+  ROTULOS_PASSO,
   ROTULOS_TIPO_SOLICITACAO,
   formatarData,
   formatarDataHora,
@@ -106,6 +107,7 @@ export default function Painel() {
       {(ehMedico || ehColaborador) && <AgendaConsultas />}
 
       <ErroCarregamento erro={erro} />
+      {dados?.tipo_usuario === 'parceiro' && <PainelParceiro />}
       {dados?.tipo_usuario === 'paciente' && (
         <Secao id="meus-dados" titulo="Meus dados (LGPD)">
           <CardConsentimentoLgpd />
@@ -377,23 +379,32 @@ function VazioGaveta({ icone = <CircleCheck size={18} aria-hidden="true" />, chi
 
 function ItemSolicitacao({ solicitacao, indice, mostrarPaciente, mostrarDestinatario }) {
   return (
-    <li className={solicitacao.vencida ? estilos.itemGavetaDestaque : estilos.itemGaveta} style={atrasoEntrada(indice)}>
-      <div className={ui.cabecalhoItem}>
-        <Link to={linkAcompanhamento(solicitacao.acompanhamento.id, 'solicitacoes')} className={estilos.linkGaveta}>
-          {ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}
-        </Link>
-        <PrazoSolicitacao solicitacao={solicitacao} />
-      </div>
-      <p className={estilos.textoGaveta}>{solicitacao.descricao}</p>
-      <div className={estilos.metaGaveta}>
-        {mostrarPaciente && <span>{solicitacao.acompanhamento.paciente.nome}</span>}
-        <span>Prazo: {formatarDataHora(solicitacao.prazo)}</span>
-        {mostrarDestinatario && solicitacao.destinatario.tipo_usuario === 'parceiro' && (
-          <span>
-            A cargo de {solicitacao.destinatario.nome} ({solicitacao.destinatario.profissao})
-          </span>
-        )}
-      </div>
+    <li
+      className={cn(
+        solicitacao.vencida ? estilos.itemGavetaDestaque : estilos.itemGaveta,
+        'transition-[background,border-color] duration-150 hover:border-menu-destaque/45 hover:bg-menu-ativo',
+      )}
+      style={atrasoEntrada(indice)}
+    >
+      <Link
+        to={linkAcompanhamento(solicitacao.acompanhamento.id, 'solicitacoes')}
+        className="block text-inherit no-underline"
+      >
+        <div className={ui.cabecalhoItem}>
+          <span className={estilos.linkGaveta}>{ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}</span>
+          <PrazoSolicitacao solicitacao={solicitacao} />
+        </div>
+        <p className={estilos.textoGaveta}>{solicitacao.descricao}</p>
+        <div className={estilos.metaGaveta}>
+          {mostrarPaciente && <span>{solicitacao.acompanhamento.paciente.nome}</span>}
+          <span>Prazo: {formatarDataHora(solicitacao.prazo)}</span>
+          {mostrarDestinatario && solicitacao.destinatario.tipo_usuario === 'parceiro' && (
+            <span>
+              A cargo de {solicitacao.destinatario.nome} ({solicitacao.destinatario.profissao})
+            </span>
+          )}
+        </div>
+      </Link>
     </li>
   )
 }
@@ -536,9 +547,62 @@ function ListaAgendamentos({ agendamentos, vazio }) {
             <strong className="tabular-nums text-menu-texto-forte">{formatarDataHora(agendamento.data_hora)}</strong>
             <Etiqueta variante="info">{formatarPrazoRelativo(agendamento.data_hora, agora)}</Etiqueta>
           </div>
-          {agendamento.observacao && <div className={estilos.metaGaveta}><span>{agendamento.observacao}</span></div>}
+      {agendamento.observacao && <div className={estilos.metaGaveta}><span>{agendamento.observacao}</span></div>}
         </li>
       ))}
     </ul>
+  )
+}
+
+function PainelParceiro() {
+  const { dados, erro, carregando } = useAtualizacaoPeriodica(() => obterPagina('/follow-ups', { pagina: 1 }))
+  const acompanhamentos = dados?.itens
+
+  return (
+    <Secao id="pacientes-parceiro" titulo="Pacientes atribuídos" quantidade={acompanhamentos?.length ?? 0}>
+        <ErroCarregamento erro={erro} />
+        {carregando && !acompanhamentos && <EsqueletoLista avatar itens={2} texto="Carregando pacientes…" />}
+        {acompanhamentos?.length === 0 && (
+          <EstadoVazio icone={Users} titulo="Nenhum paciente atribuído">
+            Quando um médico atribuir você a um tratamento, o paciente aparece aqui.
+          </EstadoVazio>
+        )}
+        {acompanhamentos?.length > 0 && (
+          <ul className={ui.lista}>
+            {acompanhamentos.map((acompanhamento) => (
+              <li key={acompanhamento.id} className={ui.itemLista}>
+                <div className={ui.linhaComAcoes}>
+                  <div className={ui.pessoa}>
+                    <Avatar nome={acompanhamento.paciente.nome} />
+                    <div>
+                      <div className={ui.pessoaNome}>
+                        <Link to={`/acompanhamentos/${acompanhamento.id}`} className={estilos.linkItem}>
+                          {acompanhamento.paciente.nome}
+                        </Link>
+                        <Etiqueta>{ROTULOS_PASSO[acompanhamento.passo_atual]}</Etiqueta>
+                      </div>
+                      <span className={ui.ajuda}>{acompanhamento.titulo}</span>
+                    </div>
+                  </div>
+                  <div className={ui.acoes}>
+                    <Link
+                      to={linkAcompanhamento(acompanhamento.id, 'anamnese')}
+                      className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+                    >
+                      Ver anamnese
+                    </Link>
+                    <Link
+                      to={linkAcompanhamento(acompanhamento.id, 'documentos')}
+                      className={cn(ui.botao, ui.botaoPequeno)}
+                    >
+                      Meus envios
+                    </Link>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Secao>
   )
 }
