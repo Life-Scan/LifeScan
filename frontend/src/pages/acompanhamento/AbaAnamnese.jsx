@@ -1,4 +1,4 @@
-import { NotebookPen, Pencil } from 'lucide-react'
+import { NotebookPen, Pencil, UserPen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { mensagemDeErro } from '../../api/cliente'
@@ -58,6 +58,7 @@ export default function AbaAnamnese({ anamnese, acompanhamento, ehMedico, ehParc
       <Modal
         aberto={editando === 'completo'}
         aoFechar={() => setEditando(null)}
+        icone={NotebookPen}
         titulo={anamnese.preenchida ? 'Editar anamnese' : 'Preencher anamnese'}
         descricao={anamnese.paciente.nome}
         largura="grande"
@@ -72,7 +73,7 @@ export default function AbaAnamnese({ anamnese, acompanhamento, ehMedico, ehParc
           aoCancelar={() => setEditando(null)}
         />
       </Modal>
-      <Modal aberto={editando === 'basicos'} aoFechar={() => setEditando(null)} titulo="Corrigir meus dados">
+      <Modal aberto={editando === 'basicos'} aoFechar={() => setEditando(null)} icone={UserPen} titulo="Corrigir meus dados">
         <FormularioDadosBasicos
           anamnese={anamnese}
           acompanhamentoId={acompanhamento.id}

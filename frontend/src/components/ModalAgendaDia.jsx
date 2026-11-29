@@ -7,17 +7,18 @@
  *   (já passou, ou fica a menos do intervalo mínimo de uma consulta agendada). Horários passados sem
  *   consulta viram uma linha só, para a grade não ter espaço morto.
  * - Clicar numa consulta abre o detalhe com as ações de sempre (renderizarDetalhe = ItemAgendamento).
- * - Cabeçalho com o dia, a contagem e a navegação (anterior, Hoje, próximo).
+ * - Faixa do topo (CabecalhoModal) com "Agenda do dia", o dia, a contagem e a navegação (anterior, Hoje, próximo).
  *
  * O agendamento não tem duração nem tipo: o bloco mostra o horário de início e a observação.
  */
-import { ArrowLeft, Ban, CalendarPlus, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
+import { ArrowLeft, Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import { useAgora } from '../hooks/useAgora'
 import { chaveDiaLocal, inicioDoDia, somarDias } from '../utils/datas'
 import { ROTULOS_STATUS_AGENDAMENTO, formatarDataPorExtenso, formatarHora, paraCampoDataHora } from '../utils/formatacao'
+import CabecalhoModal from './CabecalhoModal'
 import { agendaEstilos } from './estilosAgenda'
 import { BlocoEsqueleto, ErroCarregamento, EstadoVazio, Etiqueta, estilos as ui } from './ui'
 
@@ -159,8 +160,8 @@ export default function ModalAgendaDia({
   return (
     <dialog
       ref={dialogo}
-      className={agendaEstilos.modalDia}
-      aria-labelledby="titulo-modal-dia"
+      className={cn(ui.janela, agendaEstilos.modalDia)}
+      aria-labelledby="titulo-modal-dia data-modal-dia"
       aria-describedby="resumo-modal-dia"
       // closedby="any": o clique fora também fecha. Esc e clique fora disparam "cancel", tratado aqui
       // para o estado do React fechar a janela (onde não há suporte, sobram Esc e "Fechar")
@@ -170,72 +171,72 @@ export default function ModalAgendaDia({
         aoFechar()
       }}
     >
-      <div className={agendaEstilos.modalConteudo}>
-        <header className={agendaEstilos.modalCabecalho}>
-          <div className="min-w-0">
-            <p className={ui.sobretitulo}>Agenda do dia</p>
-            <h2 id="titulo-modal-dia" ref={titulo} tabIndex={-1} className={agendaEstilos.modalTitulo}>
-              <span className="first-letter:uppercase">{formatarDataPorExtenso(dia)}</span>
-              {ehHoje && <Etiqueta variante="primaria">Hoje</Etiqueta>}
-            </h2>
-            <p id="resumo-modal-dia" className={agendaEstilos.modalResumo} aria-live="polite">
+      <CabecalhoModal
+        icone={CalendarDays}
+        titulo="Agenda do dia"
+        idTitulo="titulo-modal-dia"
+        refTitulo={titulo}
+        aoFechar={aoFechar}
+        detalhe={
+          <div aria-live="polite">
+            <p className={agendaEstilos.modalData}>
+              <span id="data-modal-dia" className="first-letter:uppercase">{formatarDataPorExtenso(dia)}</span>
+              {ehHoje && <span className={agendaEstilos.modalHoje}>Hoje</span>}
+            </p>
+            <p id="resumo-modal-dia" className={cn(ui.janelaDescricao, 'tabular-nums')}>
               {carregando ? 'Carregando…' : partesResumo.join(' · ')}
             </p>
           </div>
-          <div className={agendaEstilos.modalNavegacao}>
-            <div className="flex items-center gap-1" role="group" aria-label="Trocar de dia">
-              <button type="button" className={agendaEstilos.botaoIcone} onClick={() => aoMudarDia(somarDias(dia, -1))} aria-label="Dia anterior">
-                <ChevronLeft size={17} aria-hidden="true" />
-              </button>
-              <button type="button" className={cn(ui.botaoSecundario, ui.botaoPequeno)} onClick={() => aoMudarDia(hoje)} disabled={ehHoje}>
-                Hoje
-              </button>
-              <button type="button" className={agendaEstilos.botaoIcone} onClick={() => aoMudarDia(somarDias(dia, 1))} aria-label="Próximo dia">
-                <ChevronRight size={17} aria-hidden="true" />
-              </button>
-            </div>
-            <button type="button" className={agendaEstilos.botaoIcone} onClick={aoFechar} aria-label="Fechar janela">
-              <X size={18} aria-hidden="true" />
+        }
+      >
+        <div className={agendaEstilos.modalNavegacao} role="group" aria-label="Trocar de dia">
+          <button type="button" className={ui.janelaBotaoIcone} onClick={() => aoMudarDia(somarDias(dia, -1))} aria-label="Dia anterior">
+            <ChevronLeft size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className={cn(ui.botaoFaixa, ui.botaoPequeno)} onClick={() => aoMudarDia(hoje)} disabled={ehHoje}>
+            Hoje
+          </button>
+          <button type="button" className={ui.janelaBotaoIcone} onClick={() => aoMudarDia(somarDias(dia, 1))} aria-label="Próximo dia">
+            <ChevronRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </CabecalhoModal>
+
+      <div ref={corpo} className={agendaEstilos.modalCorpo}>
+        {erro ? (
+          <div className="grid justify-items-start gap-3">
+            <ErroCarregamento erro={erro} />
+            <button type="button" className={ui.botaoSecundario} onClick={aoTentarNovamente}>
+              Tentar novamente
             </button>
           </div>
-        </header>
-
-        <div ref={corpo} className={agendaEstilos.modalCorpo}>
-          {erro ? (
-            <div className="grid justify-items-start gap-3">
-              <ErroCarregamento erro={erro} />
-              <button type="button" className={ui.botaoSecundario} onClick={aoTentarNovamente}>
-                Tentar novamente
-              </button>
-            </div>
-          ) : carregando ? (
-            <GradeCarregando />
-          ) : (
-            // key: trocar de dia ou reabrir volta para a grade, sem consulta selecionada
-            <ConteudoDia
-              key={`${abertura}-${chaveDia}`}
-              dia={dia}
-              ativos={ativos}
-              canceladas={canceladas}
-              diaPassado={diaPassado}
-              aoAgendar={agendar}
-              renderizarDetalhe={renderizarDetalhe}
-            />
-          )}
-        </div>
-
-        <footer className={agendaEstilos.modalRodape}>
-          <button type="button" className={ui.botaoSecundario} onClick={aoFechar}>
-            Fechar
-          </button>
-          {!diaPassado && (
-            <button type="button" className={ui.botao} onClick={() => agendar(null)}>
-              <CalendarPlus size={16} aria-hidden="true" />
-              Agendar neste dia
-            </button>
-          )}
-        </footer>
+        ) : carregando ? (
+          <GradeCarregando />
+        ) : (
+          // key: trocar de dia ou reabrir volta para a grade, sem consulta selecionada
+          <ConteudoDia
+            key={`${abertura}-${chaveDia}`}
+            dia={dia}
+            ativos={ativos}
+            canceladas={canceladas}
+            diaPassado={diaPassado}
+            aoAgendar={agendar}
+            renderizarDetalhe={renderizarDetalhe}
+          />
+        )}
       </div>
+
+      <footer className={agendaEstilos.modalRodape}>
+        <button type="button" className={ui.botaoSecundario} onClick={aoFechar}>
+          Fechar
+        </button>
+        {!diaPassado && (
+          <button type="button" className={ui.botao} onClick={() => agendar(null)}>
+            <CalendarPlus size={16} aria-hidden="true" />
+            Agendar neste dia
+          </button>
+        )}
+      </footer>
     </dialog>
   )
 }

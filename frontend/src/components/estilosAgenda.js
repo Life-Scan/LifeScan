@@ -58,23 +58,12 @@ export const agendaEstilos = {
   legendaItem: 'inline-flex items-center gap-[0.35rem]',
   legendaCor: 'size-[10px] rounded-[3px]',
 
-  // Janela da agenda do dia (ModalAgendaDia). dvh: no celular, a barra do navegador não corta o rodapé.
-  modalDia:
-    'max-h-[calc(100dvh-2rem)] w-[min(760px,calc(100vw-2rem))] rounded-raio border-0 bg-superficie p-0 text-texto ' +
-    'shadow-sombra-elevada dialogo-animado',
-  modalConteudo: 'flex max-h-[calc(100dvh-2rem)] flex-col',
-  modalCabecalho:
-    'flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-borda px-[1.35rem] pt-[1.1rem] pb-4 ' +
-    'ate-720:px-4',
-  modalTitulo: 'flex flex-wrap items-center gap-2 text-[1.25rem] leading-tight outline-none',
-  modalResumo: 'mt-1 text-[0.88rem] text-texto-suave tabular-nums',
-  modalNavegacao: 'flex items-center gap-2 ate-720:w-full ate-720:justify-between',
-  // Botão só com ícone (anterior, próximo, fechar): 36px, com o nome em aria-label
-  botaoIcone:
-    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-raio-pequeno border border-borda ' +
-    'bg-superficie text-texto-suave transition-[background,color,scale] duration-150 ease-saida ' +
-    'hover:bg-superficie-suave hover:text-texto active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-    'focus-visible:outline-primaria',
+  // Janela da agenda do dia (ModalAgendaDia): a base e a faixa do topo são ui.janela e CabecalhoModal
+  modalDia: 'w-[min(760px,calc(100vw-2rem))]',
+  modalData: 'mt-0.5 flex flex-wrap items-center gap-2 text-[0.95rem] font-semibold text-menu-texto-forte',
+  modalHoje: 'rounded-full bg-menu-destaque px-[0.55rem] py-[0.08rem] text-[0.74rem] font-bold text-menu',
+  // No celular, a troca de dia desce para uma linha própria, abaixo do título e do X
+  modalNavegacao: 'flex items-center gap-1 ate-720:order-last ate-720:w-full',
   modalCorpo: 'min-h-[12rem] overflow-y-auto overscroll-contain px-[1.35rem] py-4 ate-720:px-4',
   modalRodape:
     'flex flex-wrap justify-end gap-2 border-t border-borda bg-superficie-suave px-[1.35rem] py-[0.9rem] ' +

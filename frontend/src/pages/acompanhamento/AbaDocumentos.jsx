@@ -1,4 +1,4 @@
-import { FileText, Pencil, Trash2, Upload } from 'lucide-react'
+import { FileCheck, FilePen, FileText, FileUp, Pencil, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 
 import { mensagemDeErro } from '../../api/cliente'
@@ -62,7 +62,7 @@ export default function AbaDocumentos({
         )}
       </div>
 
-      <Modal aberto={formularioAberto} aoFechar={() => setFormularioAberto(false)} titulo="Enviar documento">
+      <Modal aberto={formularioAberto} aoFechar={() => setFormularioAberto(false)} icone={FileUp} titulo="Enviar documento">
         <FormularioDocumento
           acompanhamentoId={acompanhamento.id}
           solicitacoes={atendiveis}
@@ -223,7 +223,13 @@ function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, atual
 
       <Alerta tipo="erro">{erro}</Alerta>
 
-      <Modal aberto={editando} aoFechar={() => setEditando(false)} titulo="Editar documento" descricao={documento.titulo}>
+      <Modal
+        aberto={editando}
+        aoFechar={() => setEditando(false)}
+        icone={FilePen}
+        titulo="Editar documento"
+        descricao={documento.titulo}
+      >
         <FormularioEdicao
           documento={documento}
           aoConcluir={async () => {
@@ -237,6 +243,7 @@ function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, atual
       <Modal
         aberto={revisando}
         aoFechar={() => setRevisando(false)}
+        icone={FileCheck}
         titulo={revisado ? 'Editar revisão' : 'Revisar documento'}
         descricao={documento.titulo}
       >

@@ -37,7 +37,13 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
         )}
       </div>
 
-      <Modal aberto={formularioAberto} aoFechar={() => setFormularioAberto(false)} titulo="Registrar consulta" largura="grande">
+      <Modal
+        aberto={formularioAberto}
+        aoFechar={() => setFormularioAberto(false)}
+        icone={Stethoscope}
+        titulo="Registrar consulta"
+        largura="grande"
+      >
         <FormularioConsulta
           acompanhamentoId={acompanhamento.id}
           aoConcluir={async () => {
