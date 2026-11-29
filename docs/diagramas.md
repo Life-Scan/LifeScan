@@ -350,7 +350,7 @@ flowchart LR
 
     P["👤 Paciente"]
     R["👤 Parceiro"]
-    E["✉️ Serviço de email (SMTP)"]
+    E["✉️ Serviço de email (Brevo)"]
 
     M --- UC04 & UC05 & UC06 & UC22 & UC23 & UC07 & UC08 & UC09 & UC10 & UC11 & UC12 & UC13 & UC14
     M --- UC01 & UC15 & UC16 & UC17 & UC24 & UC18 & UC19
