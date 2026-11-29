@@ -88,7 +88,7 @@ export default function Painel() {
         </div>
         {carregando && !dados && <ResumosCarregando quantidade={ehMedico ? 3 : ehPaciente ? 4 : ehColaborador ? 0 : 2} />}
         {resumo && (
-          <div ref={refResumos} className={estilos.resumos} style={{ '--colunas': resumo.itens.length }}>
+          <div ref={refResumos} className={cn(estilos.resumos, 'animate-entrar')} style={{ '--colunas': resumo.itens.length }}>
             {resumo.itens.map((item) => {
               const estaAberto = aberto && selecionado === item.id
               // Cada resumo com a sua gaveta logo abaixo, na mesma largura dele
@@ -469,7 +469,8 @@ const MENSAGEM_REVOGACAO =
   'não consegue anotar dados novos até que haja um novo aceite. Deseja revogar?'
 
 function CardConsentimentoLgpd() {
-  const [estado, setEstado] = useState(null)
+  // undefined enquanto carrega; null se não deu para ler
+  const [estado, setEstado] = useState(undefined)
   const [erro, setErro] = useState('')
   const confirmar = useConfirmar()
 
@@ -478,6 +479,16 @@ function CardConsentimentoLgpd() {
     consentimentoLgpd().then(setEstado).catch(() => setEstado(null))
   }, [])
 
+  // Sem isto, a mensagem de falha piscava na tela antes de a resposta chegar
+  if (estado === undefined) {
+    return (
+      <div role="status">
+        <span className="visualmente-oculto">Carregando o consentimento…</span>
+        <BlocoEsqueleto className="h-4 w-3/5" />
+        <BlocoEsqueleto className="mt-3 h-10 w-48 rounded-raio-pequeno" />
+      </div>
+    )
+  }
   if (!estado) return <p className={ui.ajuda}>Não foi possível ler a situação do seu consentimento.</p>
 
   if (estado.concedido_em == null) {
@@ -509,7 +520,8 @@ function CardConsentimentoLgpd() {
   }
 
   return (
-    <div>
+    // key: ao revogar, o novo estado entra com fade no lugar do anterior
+    <div key={String(estado.vigente)} className="animate-entrar">
       <p className={ui.ajuda}>
         {estado.vigente
           ? `Consentimento vigente, concedido em ${formatarDataHora(estado.concedido_em)} (termo ${estado.versao_termo}).`
@@ -568,7 +580,7 @@ function PainelParceiro() {
           </EstadoVazio>
         )}
         {acompanhamentos?.length > 0 && (
-          <ul className={ui.lista}>
+          <ul className={cn(ui.lista, 'animate-entrar')}>
             {acompanhamentos.map((acompanhamento) => (
               <li key={acompanhamento.id} className={ui.itemLista}>
                 <div className={ui.linhaComAcoes}>

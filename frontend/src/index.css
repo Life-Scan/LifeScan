@@ -352,6 +352,11 @@
     .dialogo-animado {
       transition-duration: var(--duracao-media) !important;
     }
+
+    /* Destaque do destino: só opacidade, continua */
+    .destaque-chegada {
+      animation-duration: 1600ms !important;
+    }
   }
 }
 
@@ -474,6 +479,11 @@
     }
   }
 
+  /* Janela mudando de altura (useAlturaSuave): sem a barra de rolagem do corpo piscar no meio */
+  .dialogo-animado[data-ajustando] > :not(header, footer) {
+    overflow-y: hidden;
+  }
+
   @keyframes janela-conteudo {
     from {
       opacity: 0;
@@ -569,6 +579,38 @@
   }
 }
 
+/*
+ * Destaque do destino (DESIGN.md, "Movimento"): depois de levar a pessoa a outro ponto da tela, um anel
+ * acende e apaga em volta do lugar. Um <span key={pedido} className="destaque-chegada"> dentro de um pai
+ * relative; a key nova a cada pedido repete o destaque. Espera a rolagem chegar.
+ */
+@layer components {
+  .destaque-chegada {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--raio);
+    pointer-events: none;
+    opacity: 0;
+    box-shadow:
+      0 0 0 2px var(--cor-primaria),
+      0 0 0 7px var(--cor-primaria-anel);
+    animation: destaque-chegada 1600ms ease 400ms;
+  }
+
+  @keyframes destaque-chegada {
+    15%,
+    60% {
+      opacity: 1;
+    }
+  }
+}
+
+/* Troca de tema: a tela inteira passa de uma para a outra (TemaContext) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
 /* Texto só para leitores de tela. */
 .visualmente-oculto {
   position: absolute;
@@ -581,12 +623,18 @@
 
 /*
  * Animações próprias: animate-girar (spinner do <Carregando>) e animate-entrar (conteúdo que entra:
- * página na troca de rota, aba, filtro, página da lista e mês do calendário). ease-saida é a curva
- * dos tokens de movimento para usar nas transições (ease-saida duration-150).
+ * página na troca de rota, aba, filtro, página da lista e mês do calendário). animate-entrar-lado entra de
+ * um lado (--entrada-x, ex.: [--entrada-x:20px]), para o que tem direção: dia seguinte, abrir e voltar.
+ * animate-abrir abre a altura de um grid de uma linha (o <Alerta>), empurrando o que vem depois aos
+ * poucos. ease-saida é a curva dos tokens de movimento para usar nas transições (ease-saida duration-150).
  */
 @theme {
   --animate-girar: girar 0.8s linear infinite;
   --animate-entrar: entrar var(--duracao-media) var(--curva-saida) backwards;
+  --animate-entrar-lado: entrar-lado 260ms var(--curva-saida) backwards;
+  --animate-abrir: abrir 240ms var(--curva-saida) backwards;
+  /* Menu ao entrar no sistema (Layout): depois do login ou da verificação da sessão */
+  --animate-menu-entrar: menu-entrar 320ms var(--curva-saida) backwards;
   /* Cartão das telas de acesso (TelaAcesso): entra enquanto os painéis ainda deslizam */
   --animate-cartao-entrar: cartao-entrar 320ms var(--curva-saida) 60ms backwards;
   --ease-saida: var(--curva-saida);
@@ -595,6 +643,27 @@
     from {
       opacity: 0;
       transform: translateY(4px);
+    }
+  }
+
+  @keyframes entrar-lado {
+    from {
+      opacity: 0;
+      transform: translateX(var(--entrada-x, 0));
+    }
+  }
+
+  @keyframes abrir {
+    from {
+      opacity: 0;
+      grid-template-rows: 0fr;
+    }
+  }
+
+  @keyframes menu-entrar {
+    from {
+      opacity: 0;
+      transform: translateX(-14px);
     }
   }
 

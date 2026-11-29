@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { mensagemDeErro } from '../../api/cliente'
 import { registrarConsulta } from '../../api/servicos'
 import { CampoDataHora } from '../../components/CamposMascarados'
+import ListaSuave from '../../components/ListaSuave'
 import Modal from '../../components/Modal'
 import { Alerta, EstadoVazio, Etiqueta, IconeTipo, estilos as ui } from '../../components/ui'
 import { cn } from '@/lib/utils'
@@ -59,7 +60,7 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
           As consultas e os retornos aparecem aqui, com as prescrições de cada um.
         </EstadoVazio>
       ) : (
-        <ul className={ui.lista}>
+        <ListaSuave className={ui.lista}>
           {consultas.map((consulta) => (
             <li key={consulta.id} className={ui.itemListaConsulta}>
               <div className={ui.cabecalhoItem}>
@@ -85,7 +86,7 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
               )}
             </li>
           ))}
-        </ul>
+        </ListaSuave>
       )}
     </div>
   )
@@ -156,7 +157,7 @@ function FormularioConsulta({ acompanhamentoId, aoConcluir, aoCancelar }) {
         <legend>Prescrições</legend>
         {prescricoes.length === 0 && <p className={ui.ajuda}>Nenhuma prescrição adicionada.</p>}
         {prescricoes.map((prescricao, indice) => (
-          <div key={indice} className={estilos.linhaPrescricao}>
+          <div key={indice} className={cn(estilos.linhaPrescricao, 'animate-entrar')}>
             <div>
               <label htmlFor={`presc-desc-${indice}`}>Medicamento / orientação</label>
               <input

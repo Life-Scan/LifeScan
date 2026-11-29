@@ -5,6 +5,7 @@ import { mensagemDeErro } from '../../api/cliente'
 import { cancelarSolicitacao, concluirSolicitacao, criarSolicitacao } from '../../api/servicos'
 import { useConfirmar } from '../../components/Confirmacao'
 import { CampoDataHora } from '../../components/CamposMascarados'
+import ListaSuave from '../../components/ListaSuave'
 import Modal from '../../components/Modal'
 import { Alerta, EstadoVazio, Etiqueta, IconeTipo, estilos as ui } from '../../components/ui'
 import { cn } from '@/lib/utils'
@@ -105,7 +106,7 @@ export default function AbaSolicitacoes({
             : 'Os pedidos feitos ao paciente e aos parceiros aparecem aqui, com o prazo.'}
         </EstadoVazio>
       ) : (
-        <ul className={ui.lista}>
+        <ListaSuave className={ui.lista}>
           {ordenadas.map((solicitacao) => {
             const pendente = solicitacao.status === 'pendente'
             const paraMim = solicitacao.destinatario.id === usuario.id
@@ -183,7 +184,7 @@ export default function AbaSolicitacoes({
               </li>
             )
           })}
-        </ul>
+        </ListaSuave>
       )}
     </div>
   )

@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Paginacao from '../../components/Paginacao'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { mensagemDeErro } from '../../api/cliente'
 import * as servicos from '../../api/servicos'
+import { cn } from '@/lib/utils'
 import { Alerta, BlocoEsqueleto, ErroCarregamento, EsqueletoLista, Faixa, estilos as ui } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useAtualizacaoPeriodica } from '../../hooks/useAtualizacaoPeriodica'
+import { trocarConteudo } from '../../utils/movimento'
 import AbaConsultas from './AbaConsultas'
 import AbaDocumentos from './AbaDocumentos'
 import AbaAnamnese from './AbaAnamnese'
@@ -47,8 +49,11 @@ export default function Acompanhamento() {
     () => servicos.obterResumoAcompanhamento(id), undefined, [id],
   )
 
-  /** Troca de aba mantendo o histórico do navegador; `extras` vira parâmetro da URL. */
+  // Troca de aba mantendo o histórico do navegador; `extras` vira parâmetro da URL. O painel segura a altura até
+  // o conteúdo novo chegar e, se o topo dele estiver fora da tela (ex.: um item da linha do tempo), rola até lá.
+  const painel = useRef(null)
   function irParaAba(aba, extras = {}) {
+    if (aba !== abaAtual) trocarConteudo(painel.current)
     setParametros({ aba, ...extras })
   }
 
@@ -88,7 +93,7 @@ export default function Acompanhamento() {
         </Alerta>
       )}
 
-      <div className={estilos.abas} role="tablist" aria-label="Seções do acompanhamento">
+      <div className={cn(estilos.abas, 'animate-entrar')} role="tablist" aria-label="Seções do acompanhamento">
         {abas.map((aba) => (
           <button
             key={aba.id}
@@ -106,7 +111,14 @@ export default function Acompanhamento() {
         ))}
       </div>
 
-      <div role="tabpanel" id={`painel-${abaAtual}`} aria-labelledby={`aba-${abaAtual}`} className={ui.cartao}>
+      {/* scroll-mt: ao rolar até o painel, as abas (e a barra do topo, no celular) continuam à vista */}
+      <div
+        ref={painel}
+        role="tabpanel"
+        id={`painel-${abaAtual}`}
+        aria-labelledby={`aba-${abaAtual}`}
+        className={cn(ui.cartao, 'scroll-mt-20 ate-900:scroll-mt-44')}
+      >
         <ConteudoAba key={`${id}-${abaAtual}-${usuario.id}`} aba={abaAtual} solicitacaoInicial={parametros.get('solicitacao')} {...contexto} />
       </div>
     </div>

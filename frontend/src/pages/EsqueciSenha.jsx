@@ -34,7 +34,7 @@ export default function EsqueciSenha() {
       subtitulo="Vamos enviar uma senha provisória para o seu email."
     >
       {confirmacao ? (
-        <div className={ui.formulario}>
+        <div className={`${ui.formulario} animate-entrar`}>
           <Alerta tipo="sucesso">{confirmacao}</Alerta>
           <p className={ui.ajuda}>
             Entre com a senha provisória recebida; em seguida você escolhe uma nova senha. Sua senha antiga

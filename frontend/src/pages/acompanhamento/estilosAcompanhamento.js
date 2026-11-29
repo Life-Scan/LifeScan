@@ -8,11 +8,11 @@ const TEXTO_LONGO = 'whitespace-pre-wrap [word-break:break-word]'
 
 const ABA =
   'inline-flex cursor-pointer items-center gap-[0.4rem] -mb-px border-0 border-b-2 bg-transparent ' +
-  'px-[0.9rem] py-[0.65rem] text-[0.92rem] font-semibold whitespace-nowrap hover:text-texto'
+  'px-[0.9rem] py-[0.65rem] text-[0.92rem] font-semibold whitespace-nowrap transition-[color,border-color] duration-150 hover:text-texto'
 
 const FILTRO =
   'inline-flex cursor-pointer items-center gap-[0.35rem] rounded-full border px-3 py-[0.3rem] ' +
-  'text-[0.84rem] font-semibold hover:text-texto'
+  'text-[0.84rem] font-semibold transition-[background-color,border-color,color] duration-150 hover:text-texto'
 
 export const estilos = {
   pilha: 'grid gap-4',
@@ -79,7 +79,7 @@ export const estilos = {
 
   // Documentos
   revisao:
-    'mt-[0.7rem] rounded-r-raio-pequeno border-l-3 border-sucesso bg-sucesso-clara px-[0.8rem] py-[0.6rem] text-[0.92rem]',
+    'mt-[0.7rem] rounded-r-raio-pequeno border-l-3 border-sucesso bg-sucesso-clara px-[0.8rem] py-[0.6rem] text-[0.92rem] animate-entrar',
 
   // Anamnese do paciente
   anamneseBasicos: 'm-0 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-[0.6rem]',
@@ -103,16 +103,20 @@ export const iconesEvento = {
  */
 const BOTAO_PASSO =
   'inline-flex items-center gap-[0.45rem] rounded-full border py-[0.3rem] pr-[0.8rem] pl-[0.35rem] text-[0.88rem] font-semibold ' +
+  // Mudar de etapa: as cores do botão, do número e do traço passam de um estado para o outro
+  'transition-[border-color,background-color,color] duration-200 ease-[ease] ' +
   'ate-720:gap-[0.3rem] ate-720:py-[0.25rem] ate-720:pr-[0.6rem] ate-720:pl-[0.3rem] ate-720:text-[0.8rem]'
 const NUMERO_PASSO =
-  'inline-grid size-[1.4rem] shrink-0 place-items-center rounded-full border text-[0.74rem] ate-720:size-[1.25rem]'
+  'inline-grid size-[1.4rem] shrink-0 place-items-center rounded-full border text-[0.74rem] ate-720:size-[1.25rem] ' +
+  'transition-[border-color,background-color,color] duration-200 ease-[ease]'
 // Só quando a etapa é um botão (quem pode mudar o passo)
-const BOTAO_PASSO_CLICAVEL = 'cursor-pointer transition-[border-color,background] duration-150 ease-[ease]'
+const BOTAO_PASSO_CLICAVEL = 'cursor-pointer'
 const HOVER_PASSO = 'hover:not-disabled:border-primaria hover:not-disabled:text-primaria-escura'
 
 export const passo = {
   item: 'flex items-center',
-  traco: "before:h-[2px] before:w-[1.75rem] before:content-[''] ate-720:before:w-3",
+  traco:
+    "before:h-[2px] before:w-[1.75rem] before:content-[''] before:transition-[background-color] before:duration-200 ate-720:before:w-3",
   tracoCor: { feito: 'before:bg-primaria', pendente: 'before:bg-borda-forte' },
   botao: {
     pendente: `${BOTAO_PASSO} border-borda-forte bg-superficie text-texto-suave`,

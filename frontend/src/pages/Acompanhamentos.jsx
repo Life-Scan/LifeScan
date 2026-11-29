@@ -1,16 +1,20 @@
 import { Plus, Route } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 
 import { obterPagina } from '../api/servicos'
 import FormularioNovoAcompanhamento from '../components/FormularioNovoAcompanhamento'
 import Modal from '../components/Modal'
 import Paginacao from '../components/Paginacao'
 import { Avatar, ErroCarregamento, EsqueletoLista, EstadoVazio, Etiqueta, Faixa, estilos as ui } from '../components/ui'
+import { cn } from '@/lib/utils'
 import { useAuth } from '../context/AuthContext'
 import { useAtualizacaoPeriodica } from '../hooks/useAtualizacaoPeriodica'
 import { ROTULOS_PASSO, formatarData } from '../utils/formatacao'
 import { estilos } from './estilosPaginas'
+
+// Tempo para a janela sair antes de a página trocar (--duracao-janela-sai é 260ms)
+const SAIDA_JANELA_MS = 220
 
 export default function Acompanhamentos() {
   const { ehMedico, ehParceiro } = useAuth()
@@ -21,10 +25,20 @@ export default function Acompanhamentos() {
   const novoAberto = ehMedico && parametros.has('novo')
   const { dados, erro, carregando } = useAtualizacaoPeriodica(() => obterPagina('/follow-ups', { pagina }), undefined, [pagina])
   const acompanhamentos = dados?.itens
+
+  // Criou: a janela sai e só então a página do acompanhamento abre (trocar na hora cortaria a saída)
+  const navegar = useNavigate()
+  const espera = useRef(null)
+  useEffect(() => () => clearTimeout(espera.current), [])
+  function abrirCriado(id) {
+    setParametros({}, { replace: true })
+    espera.current = setTimeout(() => navegar(`/acompanhamentos/${id}`), SAIDA_JANELA_MS)
+  }
+
   useEffect(() => { if (dados) setPagina(dados.pagina) }, [dados?.pagina])
 
   return (
-    <div className={estilos.pilha}>
+    <div className={cn(estilos.pilha, 'scroll-mt-8 ate-900:scroll-mt-32')}>
       <Faixa como="header" aria-labelledby="titulo-acompanhamentos">
         <div className={estilos.faixaTopo}>
           <div>
@@ -56,7 +70,7 @@ export default function Acompanhamentos() {
         titulo="Novo acompanhamento"
         descricao="Abra o acompanhamento de tratamento de um paciente cadastrado."
       >
-        <FormularioNovoAcompanhamento aoCancelar={() => setParametros({}, { replace: true })} />
+        <FormularioNovoAcompanhamento aoCriar={abrirCriado} aoCancelar={() => setParametros({}, { replace: true })} />
       </Modal>
 
       <ErroCarregamento erro={erro} />
@@ -79,7 +93,7 @@ export default function Acompanhamentos() {
         </EstadoVazio>
       )}
       {acompanhamentos?.length > 0 && (
-        <ul className={ui.lista}>
+        <ul className={cn(ui.lista, 'animate-entrar')}>
           {acompanhamentos.map((acompanhamento) => (
             <li key={acompanhamento.id} className={ui.itemLista}>
               <div className={ui.cabecalhoItem}>

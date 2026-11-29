@@ -1,18 +1,17 @@
 import { UserPlus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { cn } from '@/lib/utils'
 import { mensagemDeErro } from '../api/cliente'
 import { criarAcompanhamento, listarContas } from '../api/servicos'
 import { Alerta, EsqueletoFormulario, EstadoVazio, estilos as ui } from './ui'
 
 /**
  * Abre o acompanhamento de um paciente cadastrado. Fica no modal "Novo acompanhamento" da lista de
- * acompanhamentos (Acompanhamentos.jsx); ao salvar, leva para o acompanhamento criado.
+ * acompanhamentos (Acompanhamentos.jsx), que fecha e leva para o acompanhamento criado (aoCriar).
  */
-export default function FormularioNovoAcompanhamento({ aoCancelar }) {
-  const navegar = useNavigate()
-
+export default function FormularioNovoAcompanhamento({ aoCriar, aoCancelar }) {
   const [disponiveis, setDisponiveis] = useState(null)
   const [formulario, setFormulario] = useState({ pacienteId: '', titulo: '', descricao: '' })
   const [erro, setErro] = useState('')
@@ -41,7 +40,7 @@ export default function FormularioNovoAcompanhamento({ aoCancelar }) {
         titulo: formulario.titulo,
         descricao: formulario.descricao.trim() || null,
       })
-      navegar(`/acompanhamentos/${acompanhamento.id}`)
+      aoCriar(acompanhamento.id)
     } catch (erroCriacao) {
       setErro(mensagemDeErro(erroCriacao))
       setEnviando(false)
@@ -70,7 +69,7 @@ export default function FormularioNovoAcompanhamento({ aoCancelar }) {
   }
 
   return (
-    <form className={ui.formulario} onSubmit={aoEnviar}>
+    <form className={cn(ui.formulario, 'animate-entrar')} onSubmit={aoEnviar}>
       <Alerta tipo="erro">{erro}</Alerta>
       <div>
         <label htmlFor="novo-acompanhamento-paciente">Paciente</label>

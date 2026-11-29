@@ -86,7 +86,7 @@ export default function FormularioConta({ aoCriar }) {
             />
           </div>
           {ehParceiro && (
-            <div>
+            <div className="animate-entrar">
               <label htmlFor="conta-profissao">Profissão</label>
               <input
                 id="conta-profissao"

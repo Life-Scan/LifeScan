@@ -226,10 +226,14 @@ export function Alerta({ tipo = 'info', children }) {
   if (!children) return null
   const Icone = ICONES_ALERTA[tipo]
   return (
-    // Entra com fade + 4px (animate-entrar) quando a mensagem aparece
-    <div className={`${ALERTA} ${ALERTAS[tipo]} animate-entrar`} role={tipo === 'erro' ? 'alert' : 'status'}>
-      <Icone size={17} aria-hidden="true" />
-      <div>{children}</div>
+    // Abre a altura com fade (animate-abrir): o que vem depois desce aos poucos, em vez de pular
+    <div className="grid grid-cols-[minmax(0,1fr)] grid-rows-[1fr] animate-abrir" role={tipo === 'erro' ? 'alert' : 'status'}>
+      <div className="min-h-0 overflow-hidden">
+        <div className={`${ALERTA} ${ALERTAS[tipo]}`}>
+          <Icone size={17} aria-hidden="true" />
+          <div>{children}</div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -330,7 +334,7 @@ export function EsqueletoFormulario({ campos = 3, texto = 'Carregando…' }) {
 export function EstadoVazio({ titulo, acao, children, ...opcoes }) {
   const { icone: Icone = Inbox, tituloComo: Titulo = 'p' } = opcoes
   return (
-    <div className="grid justify-items-center gap-[0.35rem] rounded-raio-pequeno bg-superficie-suave px-4 py-8 text-center">
+    <div className="grid justify-items-center gap-[0.35rem] rounded-raio-pequeno bg-superficie-suave px-4 py-8 text-center animate-entrar">
       <span className="mb-[0.45rem] grid size-12 place-items-center rounded-full bg-primaria-clara text-primaria" aria-hidden="true">
         <Icone size={22} strokeWidth={1.75} />
       </span>
@@ -430,7 +434,7 @@ export function CampoArquivo({ id, rotulo = 'Arquivo', arquivo, onChange, obriga
           </span>
           <MiniaturaEscolhida arquivo={arquivo} />
           {qualidade.verificando && (
-            <span className={estilos.ajuda} role="status">
+            <span className={cn(estilos.ajuda, 'animate-entrar')} role="status">
               Verificando a qualidade da foto…
             </span>
           )}
@@ -497,10 +501,10 @@ function conteudoDeAnexo(arquivo) {
 function CorpoMiniatura({ conteudo, nome }) {
   if (!conteudo) return <Paperclip size={15} aria-hidden="true" />
   if (conteudo.url) {
-    return <img src={conteudo.url} alt={`Miniatura de ${nome}`} className={estilos.miniaturaAnexo} />
+    return <img src={conteudo.url} alt={`Miniatura de ${nome}`} width={80} height={80} className={cn(estilos.miniaturaAnexo, 'animate-entrar')} />
   }
   return (
-    <span className={`${estilos.miniaturaAnexo} ${estilos.miniaturaTexto}`} aria-hidden="true">
+    <span className={`${estilos.miniaturaAnexo} ${estilos.miniaturaTexto} animate-entrar`} aria-hidden="true">
       {conteudo.texto}
     </span>
   )
@@ -508,8 +512,8 @@ function CorpoMiniatura({ conteudo, nome }) {
 
 /** Miniatura de anexo já enviado: imagem pequena ou começo do texto (baixado com o token). */
 function MiniaturaDeAnexo({ arquivo, aoAbrir }) {
-  const conteudoInicial = conteudosDeAnexos.get(arquivo.id)
-  const [conteudo, definConteudo] = useState(conteudoInicial)
+  const [conteudo, definConteudo] = useState(null)
+  const [falhou, setFalhou] = useState(false)
 
   useEffect(() => {
     let atual = true
@@ -517,13 +521,16 @@ function MiniaturaDeAnexo({ arquivo, aoAbrir }) {
       .then((resolvido) => {
         if (atual) definConteudo(resolvido)
       })
-      .catch(() => {}) // ficar sem miniatura não atrapalha: os botões de visualizar e baixar continuam
+      // Ficar sem miniatura não atrapalha: os botões de visualizar e baixar continuam
+      .catch(() => atual && setFalhou(true))
     return () => {
       atual = false
     }
   }, [arquivo])
 
-  if (!conteudo) return <Paperclip size={15} aria-hidden="true" />
+  if (falhou) return <Paperclip size={15} aria-hidden="true" />
+  // Baixando: o quadro já ocupa o lugar da miniatura, e a linha não cresce quando ela chega
+  if (!conteudo) return <BlocoEsqueleto className="size-[80px] rounded-[8px]" />
   return (
     <button type="button" className={estilos.miniaturaBotao} onClick={aoAbrir} title="Visualizar">
       <CorpoMiniatura conteudo={conteudo} nome={arquivo.nome_original} />

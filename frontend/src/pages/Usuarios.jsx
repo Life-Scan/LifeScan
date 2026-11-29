@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, MailCheck, Pencil, Search, Trash2, UserCheck, UserPen, UserPlus, Users, UserX } from 'lucide-react'
+import { ChevronUp, MailCheck, Pencil, Search, Trash2, UserCheck, UserPen, UserPlus, Users, UserX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
@@ -7,6 +7,7 @@ import { atualizarConta, excluirPaciente, obterPagina, reenviarAcesso } from '..
 import Paginacao from '../components/Paginacao'
 import { useConfirmar } from '../components/Confirmacao'
 import { CampoEmail } from '../components/CamposMascarados'
+import ListaSuave from '../components/ListaSuave'
 import Modal from '../components/Modal'
 import { Alerta, Avatar, ErroCarregamento, EsqueletoLista, EstadoVazio, Etiqueta, Faixa, estilos as ui } from '../components/ui'
 import { cn } from '@/lib/utils'
@@ -147,24 +148,38 @@ function SecaoContas({ tipo }) {
           aria-controls={`painel-${plural}`}
           onClick={() => setRecolhida((atual) => !atual)}
         >
-          {recolhida ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronUp size={20} aria-hidden="true" />}
+          <ChevronUp size={20} aria-hidden="true" className={cn(estilos.setaRecolher, recolhida && 'rotate-180')} />
         </button>
       </div>
-      <div role="tabpanel" id={`painel-${plural}`} aria-labelledby={`aba-${plural}-${aba}`} tabIndex={0} hidden={recolhida}>
-        <ErroCarregamento erro={erro} />
-        {carregando && !dados && <EsqueletoLista avatar texto={`Carregando ${plural}…`} />}
-        {dados && (
-          <ListaContas
-            contas={dados.itens}
-            vazio={
-              busca
-                ? { icone: Search, titulo: `Nenhum resultado para “${busca}”`, frase: 'Confira a grafia ou busque pelo e-mail.' }
-                : selecionada.vazio
-            }
-            aoAlterar={atualizar}
-          />
-        )}
-        <Paginacao dados={dados} aoMudar={setPagina} carregando={carregando} />
+      {/* Recolhida fica inerte: some da tela aos poucos, e o Tab e o leitor de tela não entram nela */}
+      <div
+        role="tabpanel"
+        id={`painel-${plural}`}
+        aria-labelledby={`aba-${plural}-${aba}`}
+        tabIndex={0}
+        inert={recolhida}
+        className={estilos.painelContas}
+      >
+        {/* scroll-mt: ao trocar de página, as abas (e a barra do topo, no celular) continuam à vista */}
+        <div className="min-h-0 scroll-mt-28 overflow-hidden ate-900:scroll-mt-60">
+          <ErroCarregamento erro={erro} />
+          {carregando && !dados && <EsqueletoLista avatar texto={`Carregando ${plural}…`} />}
+          {/* Aba, busca e página zeram os dados: a lista remonta e entra com fade + 4px. O polling não. */}
+          {dados && (
+            <div className="animate-entrar">
+              <ListaContas
+                contas={dados.itens}
+                vazio={
+                  busca
+                    ? { icone: Search, titulo: `Nenhum resultado para “${busca}”`, frase: 'Confira a grafia ou busque pelo e-mail.' }
+                    : selecionada.vazio
+                }
+                aoAlterar={atualizar}
+              />
+            </div>
+          )}
+          <Paginacao dados={dados} aoMudar={setPagina} carregando={carregando} />
+        </div>
       </div>
     </section>
   )
@@ -179,9 +194,9 @@ function ListaContas({ contas, vazio, aoAlterar }) {
     )
   }
   return (
-    <ul className={ui.lista}>
+    <ListaSuave className={ui.lista}>
       {contas.map((conta) => <ItemConta key={conta.id} conta={conta} aoAlterar={aoAlterar} />)}
-    </ul>
+    </ListaSuave>
   )
 }
 

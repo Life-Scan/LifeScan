@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import Layout from './components/Layout'
@@ -11,7 +12,9 @@ import Acompanhamentos from './pages/Acompanhamentos'
 import Login from './pages/Login'
 import NaoEncontrada from './pages/NaoEncontrada'
 import Painel from './pages/Painel'
-import Usuarios from './pages/Usuarios'
+
+// Só o médico usa: fora do bundle inicial. O Suspense fica no Layout.
+const Usuarios = lazy(() => import('./pages/Usuarios'))
 
 /** Login e "esqueci minha senha": quem já está logado vai direto para o painel. */
 function SomenteVisitante({ children }) {

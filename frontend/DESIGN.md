@@ -210,7 +210,8 @@ pelo horário de início).
     encontrada e nas contas ativas vazias (os três levam ao Painel).
   - **Filtro ou busca:** o vazio diz isso ("Nenhum documento nesta categoria", "Nenhum resultado para…")
     e como sair dele.
-- **Feedback:** o `<Alerta>` entra com `animate-entrar` (fade + `4px`) quando a mensagem aparece.
+- **Feedback:** o `<Alerta>` abre a própria altura com fade (`animate-abrir`, `240ms`) quando a mensagem
+  aparece: o que vem depois desce aos poucos, em vez de pular.
 - **Transições:** `150ms` para hover e cor; `200ms` com `ease-out` para troca de aba e
   entrada de conteúdo (opacidade + `4px` de deslocamento). Tudo respeita
   `prefers-reduced-motion`.
@@ -223,14 +224,35 @@ pelo horário de início).
   transições e `animate-entrar` para conteúdo que entra (opacidade `0` → `1` e `translateY(4px)` → `0`,
   `200ms`, `fill-mode: backwards`, então não sobra `transform` depois).
 - **Onde entra:** a página a cada troca de rota (`key={pathname}` no `Layout`; `?aba=` não conta), o
-  conteúdo da aba do acompanhamento (troca de aba, filtro e página), a lista da agenda (aba e página) e a
-  grade do calendário ao trocar de mês. O polling de 30s não repete a entrada: ele não zera os dados.
+  conteúdo da aba do acompanhamento (troca de aba, filtro e página), a lista da agenda e a de contas (aba,
+  busca e página), calendário e lista ao alternar, a grade e o título ao trocar de mês, e o que substitui um
+  esqueleto (resumos, página do acompanhamento, listas). O polling de 30s não repete a entrada: ele não zera
+  os dados.
+- **Com direção** (`animate-entrar-lado` + `[--entrada-x:±24px]`, `260ms`): na agenda do dia, o próximo dia e
+  o detalhe da consulta entram pela direita; o dia anterior e a volta, pela esquerda.
+- **Listas que mudam** (`<ListaSuave>` no lugar do `<ul>`): ao atualizar, o item novo entra com fade, o que
+  saiu some no lugar (`180ms`) e os demais deslizam até a nova posição (`260ms`). Precisa de `key` estável.
+- **Altura das janelas** (`useAlturaSuave`, `280ms`): outro dia, campo novo ou esqueleto que vira formulário
+  mudam a altura aos poucos. Diferenças menores que `20px` são diretas.
+- **Levar a outro ponto da tela** ("Agendar neste dia"): foco com `preventScroll`, rolagem suave
+  (`scrollIntoView`, pelo `scroll-behavior` do `html`) e `.destaque-chegada`, um anel que acende e apaga no
+  destino (`1,6s`, só opacidade). Nunca só um `focus()` em algo distante.
+- **Trocar o conteúdo de uma área** (`trocarConteudo`, na `<Paginacao>` e nas abas do acompanhamento): ela
+  segura a altura até o conteúdo novo chegar e a tela rola até o começo dela, sem salto.
+- **Recolher** (lista de contas): `grid-template-rows` de `1fr` a `0fr` com fade (`260ms`), seta que gira e
+  `inert` enquanto recolhida.
+- **Tema claro/escuro:** a tela inteira passa de um ao outro com fade (View Transition, `260ms`); sem suporte
+  ou com movimento reduzido, troca na hora. **Menu:** entra pela esquerda (`320ms`) ao abrir o sistema.
+- **Cor de estado** (abas, filtros, opções, etapas do passo): `150ms` a `200ms`, nunca instantânea.
 - **Clique e hover:** botões (`ui.botao*`) encolhem para `0.97` enquanto pressionados (`150ms`). Cartões
   clicáveis sobem `1px` no hover: resumos do Painel, células do calendário e opções de cadastro (estas
   também ganham `--sombra-hover`). No Tailwind 4, `hover:` só vale em aparelho com mouse.
 - **Só `transform`/`translate`/`scale` e `opacity`.** Com `prefers-reduced-motion`, a regra global zera
-  as durações (nas janelas, sobra o fade). Exceção: a linha de batimento (logo e janelas) se desenha por
-  `stroke-dashoffset`.
+  as durações (nas janelas, sobra o fade; o `.destaque-chegada` continua). O que é feito por JavaScript
+  consulta `movimentoReduzido()`. Exceções: a linha de batimento (logo e janelas), por `stroke-dashoffset`, e
+  o que abre ou fecha espaço (`<Alerta>`, recolher, altura da janela), que não tem equivalente em `transform`.
+- **Sem animação de propósito:** navegação do menu além da entrada da página, digitação, números e
+  contadores, campos `<select>` e tudo que o polling atualiza sem mudar de lugar.
 
 ### 8. Janelas
 
@@ -449,7 +471,8 @@ Tailwind, usadas como `className={ui.cartao}`). Não recrie essas peças em mód
 | `<Modal icone titulo>` | `descricao`, `largura` (`media`, `grande`) | Formulário de criar ou editar (`components/Modal.jsx`). `icone` (lucide) e `titulo` são obrigatórios |
 | `<CabecalhoModal>` | `icone`, `titulo`, `detalhe`, `perigo`, `aoFechar` | Faixa do topo; só para uma janela nova que não caiba no `Modal` |
 | `useConfirmar()` | `await confirmar({ titulo, mensagem, rotuloConfirmar, perigo })` | **Nunca** use `window.confirm` |
-| `<Paginacao>` | | Listas paginadas no servidor (20 por página) |
+| `<Paginacao>` | | Listas paginadas no servidor (20 por página). Fica no mesmo elemento que a lista, depois dela |
+| `<ListaSuave className>` | `ui.lista` | `<ul>` cujos itens entram, saem e mudam de lugar animados |
 | `<Faixa como>` | `section` (padrão) ou `header` | Faixa escura do topo; só no Painel e no acompanhamento, como primeiro elemento |
 | Sobretítulo | `estilos.sobretitulo` / `sobretituloLink` / `sobretituloFaixa` / `sobretituloFaixaLink` | Área acima do `h1` |
 | Botão na faixa | `cn(estilos.botaoFaixa, estilos.botaoPequeno)` | Contorno claro, sem fundo |

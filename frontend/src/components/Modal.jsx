@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { cn } from '@/lib/utils'
+import { useAlturaSuave } from '../hooks/useAlturaSuave'
 import CabecalhoModal from './CabecalhoModal'
 import { estilos } from './ui'
 
@@ -23,6 +24,8 @@ const CAMPOS = 'input:not([type=hidden]):not(:disabled), select:not(:disabled), 
  *   fecha: um clique distraído não deve jogar fora o que foi digitado.
  * - O conteúdo continua montado depois de fechar, para a saída animar com ele; cada nova abertura
  *   remonta o conteúdo, então o formulário sempre começa limpo.
+ * - Se o conteúdo muda de tamanho (campo novo, esqueleto que vira formulário), a janela cresce ou encolhe aos
+ *   poucos (useAlturaSuave).
  * - Portal para o <body>: não herda estilos do item da lista e funciona dentro de outra janela
  *   (Remarcar dentro da Agenda do dia).
  *
@@ -30,6 +33,7 @@ const CAMPOS = 'input:not([type=hidden]):not(:disabled), select:not(:disabled), 
  */
 export default function Modal({ aberto, aoFechar, icone, titulo, descricao, largura = 'media', children }) {
   const dialogo = useRef(null)
+  const conteudo = useRef(null)
   const quemAbriu = useRef(null)
   const idTitulo = useId()
   const idDescricao = useId()
@@ -56,6 +60,8 @@ export default function Modal({ aberto, aoFechar, icone, titulo, descricao, larg
     }
   }, [aberto, abertura])
 
+  useAlturaSuave(dialogo, conteudo)
+
   return createPortal(
     <dialog
       ref={dialogo}
@@ -80,7 +86,7 @@ export default function Modal({ aberto, aoFechar, icone, titulo, descricao, larg
         aoFechar={aoFechar}
       />
       <div data-corpo-modal className={estilos.janelaCorpo}>
-        {abertura > 0 && <div key={abertura}>{children}</div>}
+        <div ref={conteudo}>{abertura > 0 && <div key={abertura}>{children}</div>}</div>
       </div>
     </dialog>,
     document.body,

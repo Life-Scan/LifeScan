@@ -59,7 +59,8 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
     <>
       {/* Faixa escura: identificação do acompanhamento. O sobretítulo é o caminho de volta para a lista. */}
       <Faixa como="header" aria-labelledby="titulo-acompanhamento">
-        <div className={estilos.cabecalhoTopo}>
+        {/* Entra no lugar do esqueleto da página; a faixa fica, para o verde não piscar */}
+        <div className={cn(estilos.cabecalhoTopo, 'animate-entrar')}>
           <div className={estilos.identificacao}>
             <Avatar nome={acompanhamento.paciente.nome} grande />
             <div>
@@ -98,7 +99,7 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
       </Faixa>
 
       {/* Etapas no fundo claro, onde as cores de estado foram pensadas */}
-      <div className={`${ui.cartao} ${estilos.passoCartao}`}>
+      <div className={`${ui.cartao} ${estilos.passoCartao} animate-entrar`}>
         <div className={estilos.passoLinha}>
           <span className={estilos.rotuloPasso}>Passo atual</span>
           <ol className={estilos.passos}>
@@ -114,7 +115,7 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
               const conteudo = (
                 <>
                   <span className={estilosPasso.numero[estado]}>
-                    {concluido ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : indice + 1}
+                    {concluido ? <Check size={12} strokeWidth={3} aria-hidden="true" className="animate-in fade-in zoom-in-75 duration-200" /> : indice + 1}
                   </span>
                   {ROTULOS_PASSO[passo]}
                 </>
