@@ -67,7 +67,7 @@ email e o chat entre médico e paciente.
 
 | Código | Descrição |
 |---|---|
-| RNF01 | Uploads só de `pdf, png, jpg, jpeg, webp, dcm, txt`, até 30 MB (configurável), validados no backend e no frontend. |
+| RNF01 | Uploads só de `pdf, png, jpg, jpeg, webp, dcm, txt, docx`, até 30 MB (configurável), validados no backend e no frontend. |
 | RNF02 | Persistência em MySQL 8, com migrações Alembic que preservam os dados. |
 | RNF03 | Controle de acesso por `tipo_usuario` (`medico` / `paciente` / `parceiro` / `colaborador`). |
 | RNF04 | O acompanhamento só é acessado pelo médico e pelo paciente dono, com conta ativa; o parceiro atribuído acessa apenas a anamnese, as solicitações destinadas a ele e os próprios envios; o colaborador não acessa acompanhamentos. |
@@ -79,7 +79,7 @@ email e o chat entre médico e paciente.
 | RNF10 | CORS com as origens definidas no `.env`. |
 | RNF11 | Senhas com bcrypt; JWT HS256 com validade de 480 min (configurável). |
 | RNF12 | A senha provisória é gerada pelo sistema e só o hash fica no banco; ela expira em 7 dias (conta nova) ou 60 min (redefinição), configurável. |
-| RNF13 | Envio de email configurável no `.env`: modo "console" (mostra o email no terminal da API) ou "smtp" (STARTTLS ou SSL, com autenticação). |
+| RNF13 | Envio de email configurável no `.env`: modo "console" (mostra o email no terminal da API) ou "brevo" (API transacional do Brevo, com chave). |
 | RNF14 | "Esqueci minha senha" responde igual para email existente ou não. |
 | RNF15 | Datas gravadas em UTC com microssegundos; a API devolve as datas com fuso explícito. |
 | RNF16 | Interface, mensagens de erro, código, tabelas e JSON em português; caminhos HTTP e variáveis do `.env` em inglês. |
@@ -94,10 +94,27 @@ email e o chat entre médico e paciente.
 - Variáveis do `.env` em inglês (`DATABASE_URL`, `JWT_SECRET`...).
 - Datas gravadas em UTC sem fuso, com microssegundos (`DATETIME(6)`); a API devolve com fuso explícito (`...Z`).
 
+### Erros e respostas
+- **Erro de negócio** responde `{"detail": "mensagem em português"}`; o código HTTP é escolhido pela
+  regra (409 conflito, 403 permissão, 404 inexistente ou filtrado da visão do usuário). A regra de
+  quando usar 403 e quando usar 404 está em [autorizacao.md](autorizacao.md).
+- **Erro de validação** (422) vem por campo: `{"detail": "Dados inválidos.", "erros": [{"campo": "email", "mensagem": "Email inválido."}]}`.
+  A tradução fica em `app/core/erros.py`, que substitui as mensagens em inglês do Pydantic por textos
+  em português.
+- **`IntegrityError` não tem tratador global.** Ele é tratado onde pode acontecer, em `routers/usuarios.py`:
+  cadastro ou edição com email repetido responde 409 "Já existe uma conta com este email"; exclusão de
+  paciente que ganhou histórico entre a checagem e o commit responde 409 com a mensagem de histórico.
+  Fora desses pontos, a violação sobe — é bug de programação, não caso de uso.
+- **Upload** tem dois códigos próprios: 413 acima de `MAX_UPLOAD_MB` e 415 para extensão fora da
+  whitelist. Detalhes em [arquivos.md](arquivos.md).
+- **Componente de IA indisponível** responde 503; o frontend simplesmente não mostra o aviso e o envio
+  continua.
+
 ### Contas e senhas
 - **Senha provisória por email** (escolha do projeto): o email leva o login e uma senha provisória;
-  entrar com ela liga `deve_trocar_senha`, e o backend bloqueia todas as rotas exceto `/auth/me` e
-  `/auth/set-password` até a pessoa definir a senha.
+  entrar com ela liga `deve_trocar_senha`, e o backend bloqueia as rotas do sistema até a pessoa
+  definir a senha. Só as rotas de autenticação continuam acessíveis: `/auth/me`,
+  `/auth/set-password` e `/auth/consentimento`.
 - **Definir a senha só existe nesse momento** (`POST /auth/set-password`, apenas `nova_senha`): a
   pessoa acabou de provar que tem a provisória, então ela não é pedida de novo. Fora disso a rota
   responde 403. A opção "alterar senha" foi removida por não fazer sentido no fluxo; o caminho
@@ -110,8 +127,8 @@ email e o chat entre médico e paciente.
 - O médico pode alterar o email de uma conta; se o email já pertence a outra conta, a alteração é recusada (409).
 - **Excluir conta** existe só para paciente desativado sem acompanhamento, anamnese, envios ou solicitações
   vinculados; com histórico, o caminho é manter a conta desativada (ou reativá-la). A exclusão libera o email.
-- Envio de email em `app/services/email.py`: modo `console` em desenvolvimento e modo `smtp` para envio real
-  (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_SSL`); `scripts/testar_smtp.py` testa a configuração.
+- Envio de email em `app/services/email.py`: modo `console` em desenvolvimento e modo `brevo` para envio real
+  (`BREVO_API_KEY`, `BREVO_API_URL`, `BREVO_TIMEOUT`); `scripts/testar_smtp.py` testa a configuração.
 
 ### Acompanhamentos
 - **Um único médico** no sistema; sem tabela de vínculos. Preparar o sistema para vários médicos
@@ -158,12 +175,20 @@ email e o chat entre médico e paciente.
   que pode cancelá-las.
 - A tabela `arquivos` guarda `acompanhamento_id`, para o download verificar o acesso diretamente.
 - Uploads gravados em blocos no disco; acima do limite retorna 413; extensão não permitida retorna 415.
+  Detalhes em [arquivos.md](arquivos.md).
 
 ### Linha do tempo e painel
 - Linha do tempo: `{tipo, id, data, resumo, dados}`, com `tipo` em `consulta`, `documento`, `solicitacao`.
   A data de uma consulta é a data em que ela aconteceu; dos demais eventos, o momento da criação.
 - O painel considera só acompanhamentos ativos. Documentos enviados pelo próprio médico não entram como
   "aguardando revisão". No painel do paciente, consultas extras aparecem em uma lista separada.
+- Solicitação **vencida** é `pendente` com prazo no passado; **próxima do prazo** é a que vence em até
+  `DUE_SOON_DAYS` dias (padrão 3). O painel do médico separa as duas listas; o do paciente recebe
+  todas as pendentes, ordenadas por prazo.
+- O painel do paciente mostra no máximo **10 próximas consultas** (`LIMITE_PROXIMAS_CONSULTAS` em
+  `services/painel.py`), da mais cedo para a mais tarde — é um resumo, não a agenda completa.
+- O painel do parceiro tem só as solicitações destinadas a ele; o do colaborador é vazio, porque a
+  agenda dele fica em `/appointments`.
 
 ### Agenda de consultas
 - O **agendamento** (`agendamentos`) é o horário marcado; a **consulta** (`consultas`) continua sendo o registro
@@ -194,6 +219,19 @@ email e o chat entre médico e paciente.
 - As listas principais usam paginação no servidor, com 20 registros por página. Filtros de histórico e categoria são aplicados antes de limitar os resultados. Detalhes em [paginacao.md](paginacao.md).
 - Downloads usam o token: o arquivo é baixado como blob e aberto ou salvo pelo navegador.
 - A aba ativa do acompanhamento fica na URL (`/acompanhamentos/3?aba=documentos`).
+
+## Documentação relacionada
+
+| Documento | Assunto |
+|---|---|
+| [api.md](api.md) | contrato da API: rotas, payloads, paginação, formato dos erros |
+| [autorizacao.md](autorizacao.md) | perfis, matriz de acesso e a regra de 403 vs 404 |
+| [arquivos.md](arquivos.md) | upload, download e exclusão de arquivos |
+| [decisoes.md](decisoes.md) | por que cada escolha estrutural foi feita |
+| [ia-legibilidade.md](ia-legibilidade.md) | componente de IA: indicadores, calibração e resultados |
+| [lgpd.md](lgpd.md) | criptografia da anamnese, consentimento e retenção |
+| [paginacao.md](paginacao.md) | paginação e o `UNION ALL` da linha do tempo |
+| [diagramas.md](diagramas.md) | diagramas de classes, componentes e sequências |
 
 ## Próximas fases
 
