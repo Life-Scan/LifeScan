@@ -1,11 +1,15 @@
+import { CircleQuestionMark, TriangleAlert } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 
+import { cn } from '@/lib/utils'
+import CabecalhoModal from './CabecalhoModal'
 import { estilos } from './ui'
 
 const ContextoConfirmacao = createContext(null)
 
 /**
- * Janela de confirmação própria, no lugar do window.confirm do navegador.
+ * Janela de confirmação própria, no lugar do window.confirm do navegador. Com `perigo` (apagar, cancelar,
+ * remover), a faixa e o botão ficam vermelhos; sem ele, a faixa é verde.
  *
  * Uso:
  *   const confirmar = useConfirmar()
@@ -48,7 +52,7 @@ export function ProvedorConfirmacao({ children }) {
         <dialog
           key={pedido.id}
           ref={dialogo}
-          className={estilos.dialogo}
+          className={cn(estilos.janela, estilos.janelaPequena, pedido.perigo && estilos.janelaPerigo)}
           aria-labelledby="confirmacao-titulo"
           onCancel={(evento) => {
             evento.preventDefault()
@@ -57,8 +61,13 @@ export function ProvedorConfirmacao({ children }) {
           // Clique fora da caixa (no fundo escurecido) cancela
           onClick={(evento) => evento.target === dialogo.current && responder(false)}
         >
-          <div className={estilos.dialogoConteudo}>
-            <h2 id="confirmacao-titulo">{pedido.titulo}</h2>
+          <CabecalhoModal
+            icone={pedido.perigo ? TriangleAlert : CircleQuestionMark}
+            titulo={pedido.titulo}
+            idTitulo="confirmacao-titulo"
+            perigo={Boolean(pedido.perigo)}
+          />
+          <div className={estilos.janelaCorpo}>
             {pedido.mensagem && <p className={estilos.dialogoMensagem}>{pedido.mensagem}</p>}
             <div className={estilos.dialogoAcoes}>
               {/* Em ações destrutivas o foco inicial fica em "Cancelar", para um Enter distraído não confirmar */}

@@ -1,4 +1,4 @@
-import { Ban, Check, ClipboardList, Plus, Upload } from 'lucide-react'
+import { Ban, Check, ClipboardList, ClipboardPlus, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 
 import { mensagemDeErro } from '../../api/cliente'
@@ -84,7 +84,7 @@ export default function AbaSolicitacoes({
         )}
       </div>
 
-      <Modal aberto={formularioAberto} aoFechar={() => setFormularioAberto(false)} titulo="Nova solicitação">
+      <Modal aberto={formularioAberto} aoFechar={() => setFormularioAberto(false)} icone={ClipboardPlus} titulo="Nova solicitação">
         <FormularioSolicitacao
           acompanhamento={acompanhamento}
           parceiros={parceiros}

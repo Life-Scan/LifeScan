@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, MailCheck, Pencil, Search, Trash2, UserCheck, UserPlus, Users, UserX } from 'lucide-react'
+import { ChevronDown, ChevronUp, MailCheck, Pencil, Search, Trash2, UserCheck, UserPen, UserPlus, Users, UserX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
@@ -321,7 +321,13 @@ function ItemConta({ conta, aoAlterar }) {
       <Alerta tipo="erro">{erro}</Alerta>
       <Alerta tipo="sucesso">{aviso}</Alerta>
 
-      <Modal aberto={editando && conta.ativo} aoFechar={() => setEditando(false)} titulo={`Editar ${tipo}`} descricao={conta.nome}>
+      <Modal
+        aberto={editando && conta.ativo}
+        aoFechar={() => setEditando(false)}
+        icone={UserPen}
+        titulo={`Editar ${tipo}`}
+        descricao={conta.nome}
+      >
         <FormularioEdicaoConta conta={conta} aoSalvar={salvarEdicao} aoCancelar={() => setEditando(false)} />
       </Modal>
     </li>

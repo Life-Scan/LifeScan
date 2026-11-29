@@ -52,6 +52,7 @@ export default function Acompanhamentos() {
       <Modal
         aberto={novoAberto}
         aoFechar={() => setParametros({}, { replace: true })}
+        icone={Route}
         titulo="Novo acompanhamento"
         descricao="Abra o acompanhamento de tratamento de um paciente cadastrado."
       >

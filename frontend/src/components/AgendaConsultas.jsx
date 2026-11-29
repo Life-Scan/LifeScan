@@ -1,6 +1,7 @@
 import {
   Ban,
   Calendar,
+  CalendarClock,
   CalendarDays,
   CalendarPlus,
   CalendarX,
@@ -758,6 +759,7 @@ function ItemAgendamento({ agendamento, aoAlterar }) {
       <Modal
         aberto={editando}
         aoFechar={() => setEditando(false)}
+        icone={CalendarClock}
         titulo="Remarcar consulta"
         descricao={`${paciente.nome} · marcada para ${formatarDataHora(agendamento.data_hora)}`}
       >

@@ -1,8 +1,8 @@
-import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { cn } from '@/lib/utils'
+import CabecalhoModal from './CabecalhoModal'
 import { estilos } from './ui'
 
 const LARGURAS = {
@@ -14,7 +14,8 @@ const CAMPOS = 'input:not([type=hidden]):not(:disabled), select:not(:disabled), 
 
 /**
  * Janela para formulários (criar e editar), no lugar de campos que surgiam no meio da página.
- * Mesmo <dialog> animado da confirmação (.dialogo-animado: fade + escala 0.96 → 1, ~200ms).
+ * Mesmo <dialog> animado da confirmação e da agenda do dia (.dialogo-animado), com a faixa verde no topo
+ * (CabecalhoModal): `icone` (lucide) e `titulo` dizem o que é a janela.
  *
  * - showModal(): bloqueia o resto da página e prende o foco. Ao abrir, o foco vai para o primeiro campo;
  *   ao fechar, volta para o botão que abriu.
@@ -25,9 +26,9 @@ const CAMPOS = 'input:not([type=hidden]):not(:disabled), select:not(:disabled), 
  * - Portal para o <body>: não herda estilos do item da lista e funciona dentro de outra janela
  *   (Remarcar dentro da Agenda do dia).
  *
- * Uso: <Modal aberto={aberto} aoFechar={() => setAberto(false)} titulo="Nova consulta">…</Modal>
+ * Uso: <Modal aberto={aberto} aoFechar={() => setAberto(false)} icone={Stethoscope} titulo="Nova consulta">…</Modal>
  */
-export default function Modal({ aberto, aoFechar, titulo, descricao, largura = 'media', children }) {
+export default function Modal({ aberto, aoFechar, icone, titulo, descricao, largura = 'media', children }) {
   const dialogo = useRef(null)
   const quemAbriu = useRef(null)
   const idTitulo = useId()
@@ -58,7 +59,7 @@ export default function Modal({ aberto, aoFechar, titulo, descricao, largura = '
   return createPortal(
     <dialog
       ref={dialogo}
-      className={cn(estilos.dialogo, estilos.modal, LARGURAS[largura])}
+      className={cn(estilos.janela, LARGURAS[largura])}
       aria-labelledby={idTitulo}
       aria-describedby={descricao ? idDescricao : undefined}
       onCancel={(evento) => {
@@ -71,16 +72,14 @@ export default function Modal({ aberto, aoFechar, titulo, descricao, largura = '
       // Pelo portal, o envio do formulário ainda subiria pela árvore do React até um form de fora
       onSubmit={(evento) => evento.stopPropagation()}
     >
-      <header className={estilos.modalCabecalho}>
-        <div className="min-w-0">
-          <h2 id={idTitulo} className={estilos.modalTitulo}>{titulo}</h2>
-          {descricao && <p id={idDescricao} className={estilos.dialogoMensagem}>{descricao}</p>}
-        </div>
-        <button type="button" className={estilos.modalFechar} onClick={aoFechar} aria-label="Fechar janela">
-          <X size={18} aria-hidden="true" />
-        </button>
-      </header>
-      <div data-corpo-modal className={estilos.modalCorpo}>
+      <CabecalhoModal
+        icone={icone}
+        titulo={titulo}
+        idTitulo={idTitulo}
+        detalhe={descricao && <p id={idDescricao} className={estilos.janelaDescricao}>{descricao}</p>}
+        aoFechar={aoFechar}
+      />
+      <div data-corpo-modal className={estilos.janelaCorpo}>
         {abertura > 0 && <div key={abertura}>{children}</div>}
       </div>
     </dialog>,
