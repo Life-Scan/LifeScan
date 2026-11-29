@@ -8,6 +8,8 @@
  *   consulta viram uma linha só, para a grade não ter espaço morto.
  * - Clicar numa consulta abre o detalhe com as ações de sempre (renderizarDetalhe = ItemAgendamento).
  * - Faixa do topo (CabecalhoModal) com "Agenda do dia", o dia, a contagem e a navegação (anterior, Hoje, próximo).
+ * - Trocar de dia e abrir uma consulta têm direção: o próximo dia e o detalhe entram pela direita; o anterior e
+ *   a volta, pela esquerda. A janela muda de altura aos poucos (useAlturaSuave).
  *
  * O agendamento não tem duração nem tipo: o bloco mostra o horário de início e a observação.
  */
@@ -16,6 +18,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import { useAgora } from '../hooks/useAgora'
+import { useAlturaSuave } from '../hooks/useAlturaSuave'
 import { chaveDiaLocal, inicioDoDia, somarDias } from '../utils/datas'
 import { ROTULOS_STATUS_AGENDAMENTO, formatarDataPorExtenso, formatarHora, paraCampoDataHora } from '../utils/formatacao'
 import CabecalhoModal from './CabecalhoModal'
@@ -42,6 +45,13 @@ const VISUAL_STATUS = {
 function visualStatus(agendamento, agora) {
   if (agendamento.status !== 'agendada') return VISUAL_STATUS[agendamento.status]
   return new Date(agendamento.data_hora) <= agora ? VISUAL_STATUS.aRegistrar : VISUAL_STATUS.agendada
+}
+
+// Conteúdo que entra pela direita (avançar) ou pela esquerda (voltar); 0 = sem animação própria
+const ENTRADA_LADO = {
+  1: 'animate-entrar-lado [--entrada-x:24px]',
+  '-1': 'animate-entrar-lado [--entrada-x:-24px]',
+  0: '',
 }
 
 const pluralizar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
@@ -112,8 +122,17 @@ export default function ModalAgendaDia({
   const dialogo = useRef(null)
   const titulo = useRef(null)
   const corpo = useRef(null)
+  const conteudo = useRef(null)
   const quemAbriu = useRef(null)
   const chaveDia = dia ? chaveDiaLocal(dia) : null
+
+  // Para que lado foi a troca de dia (ajuste de estado no render). Ao abrir não há lado: quem entra é a janela
+  const [anterior, setAnterior] = useState({ dia, abertura })
+  const [sentido, setSentido] = useState(0)
+  if (dia !== anterior.dia || abertura !== anterior.abertura) {
+    setAnterior({ dia, abertura })
+    setSentido(abertura === anterior.abertura ? Math.sign(dia - anterior.dia) : 0)
+  }
 
   // Abre e fecha o <dialog>; ao fechar, o foco volta para quem abriu (se ainda não foi para outro lugar)
   useEffect(() => {
@@ -139,6 +158,8 @@ export default function ModalAgendaDia({
     const alvo = ['[data-agora]', 'li [data-agendamento]', '[data-livre]'].map((s) => area.querySelector(s)).find(Boolean)
     area.scrollTop = alvo ? alvo.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - area.clientHeight / 3 : 0
   }, [aberto, chaveDia, carregando])
+
+  useAlturaSuave(dialogo, conteudo)
 
   if (!dia) return null
 
@@ -179,7 +200,7 @@ export default function ModalAgendaDia({
         aoFechar={aoFechar}
         detalhe={
           <div aria-live="polite">
-            <p className={agendaEstilos.modalData}>
+            <p key={chaveDia} className={cn(agendaEstilos.modalData, ENTRADA_LADO[sentido])}>
               <span id="data-modal-dia" className="first-letter:uppercase">{formatarDataPorExtenso(dia)}</span>
               {ehHoje && <span className={agendaEstilos.modalHoje}>Hoje</span>}
             </p>
@@ -203,27 +224,31 @@ export default function ModalAgendaDia({
       </CabecalhoModal>
 
       <div ref={corpo} className={agendaEstilos.modalCorpo}>
-        {erro ? (
-          <div className="grid justify-items-start gap-3">
-            <ErroCarregamento erro={erro} />
-            <button type="button" className={ui.botaoSecundario} onClick={aoTentarNovamente}>
-              Tentar novamente
-            </button>
-          </div>
-        ) : carregando ? (
-          <GradeCarregando />
-        ) : (
-          // key: trocar de dia ou reabrir volta para a grade, sem consulta selecionada
-          <ConteudoDia
-            key={`${abertura}-${chaveDia}`}
-            dia={dia}
-            ativos={ativos}
-            canceladas={canceladas}
-            diaPassado={diaPassado}
-            aoAgendar={agendar}
-            renderizarDetalhe={renderizarDetalhe}
-          />
-        )}
+        {/* overflow-x-clip: o dia que entra de lado não cria barra de rolagem horizontal */}
+        <div ref={conteudo} className="overflow-x-clip">
+          {erro ? (
+            <div className="grid justify-items-start gap-3">
+              <ErroCarregamento erro={erro} />
+              <button type="button" className={ui.botaoSecundario} onClick={aoTentarNovamente}>
+                Tentar novamente
+              </button>
+            </div>
+          ) : carregando ? (
+            <GradeCarregando />
+          ) : (
+            // key: trocar de dia ou reabrir volta para a grade, sem consulta selecionada
+            <ConteudoDia
+              key={`${abertura}-${chaveDia}`}
+              dia={dia}
+              ativos={ativos}
+              canceladas={canceladas}
+              diaPassado={diaPassado}
+              sentido={sentido}
+              aoAgendar={agendar}
+              renderizarDetalhe={renderizarDetalhe}
+            />
+          )}
+        </div>
       </div>
 
       <footer className={agendaEstilos.modalRodape}>
@@ -242,9 +267,11 @@ export default function ModalAgendaDia({
 }
 
 /** Grade do dia ou, depois de clicar numa consulta, o detalhe dela com as ações. */
-function ConteudoDia({ dia, ativos, canceladas, diaPassado, aoAgendar, renderizarDetalhe }) {
+function ConteudoDia({ dia, ativos, canceladas, diaPassado, sentido, aoAgendar, renderizarDetalhe }) {
   const agora = useAgora()
   const [selecionadoId, setSelecionadoId] = useState(null)
+  // Lado por onde a grade entra: o da troca de dia ou, ao voltar do detalhe, a esquerda
+  const [ladoGrade, setLadoGrade] = useState(sentido)
   const area = useRef(null)
   const voltar = useRef(null)
   // Para onde vai o foco depois de trocar entre grade e detalhe
@@ -264,6 +291,7 @@ function ConteudoDia({ dia, ativos, canceladas, diaPassado, aoAgendar, renderiza
 
   function voltarParaGrade() {
     focarDepois.current = selecionadoId
+    setLadoGrade(-1)
     setSelecionadoId(null)
   }
 
@@ -271,7 +299,7 @@ function ConteudoDia({ dia, ativos, canceladas, diaPassado, aoAgendar, renderiza
   const selecionado = [...ativos, ...canceladas].find((a) => a.id === selecionadoId)
   if (selecionado) {
     return (
-      <div ref={area}>
+      <div key="detalhe" ref={area} className={ENTRADA_LADO[1]}>
         <button ref={voltar} type="button" className={cn(ui.botaoLink, 'mb-3')} onClick={voltarParaGrade}>
           <ArrowLeft size={16} aria-hidden="true" />
           Voltar para a agenda do dia
@@ -283,9 +311,11 @@ function ConteudoDia({ dia, ativos, canceladas, diaPassado, aoAgendar, renderiza
 
   if (diaPassado && ativos.length === 0 && canceladas.length === 0) {
     return (
-      <EstadoVazio icone={CalendarPlus} titulo="Nenhuma consulta neste dia">
-        Este dia já passou. Use as setas para ver outros dias.
-      </EstadoVazio>
+      <div className={ENTRADA_LADO[ladoGrade]}>
+        <EstadoVazio icone={CalendarPlus} titulo="Nenhuma consulta neste dia">
+          Este dia já passou. Use as setas para ver outros dias.
+        </EstadoVazio>
+      </div>
     )
   }
 
@@ -293,7 +323,7 @@ function ConteudoDia({ dia, ativos, canceladas, diaPassado, aoAgendar, renderiza
   const temLivre = linhas.some((l) => l.tipo === 'livre')
 
   return (
-    <div ref={area} className="grid gap-3">
+    <div key="grade" ref={area} className={cn('grid gap-3', ENTRADA_LADO[ladoGrade])}>
       {canceladas.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-[0.82rem]">
           <span className="text-texto-suave">Canceladas:</span>

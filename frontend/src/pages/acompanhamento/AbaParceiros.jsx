@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom'
 import { mensagemDeErro } from '../../api/cliente'
 import { atribuirParceiro, listarContas, removerParceiro } from '../../api/servicos'
 import { useConfirmar } from '../../components/Confirmacao'
-import { Alerta, Avatar, EstadoVazio, estilos as ui } from '../../components/ui'
+import ListaSuave from '../../components/ListaSuave'
+import { Alerta, Avatar, BlocoEsqueleto, EstadoVazio, estilos as ui } from '../../components/ui'
 import { cn } from '@/lib/utils'
 import { formatarData } from '../../utils/formatacao'
 import { estilos } from './estilosAcompanhamento'
@@ -54,7 +55,7 @@ export default function AbaParceiros({ parceiros, acompanhamento, ehMedico, edit
             : 'Os profissionais que colaboram neste tratamento aparecem aqui.'}
         </EstadoVazio>
       ) : (
-        <ul className={ui.lista}>
+        <ListaSuave className={ui.lista}>
           {parceiros.map((atribuicao) => (
             <li key={atribuicao.id} className={ui.itemLista}>
               <div className={ui.linhaComAcoes}>
@@ -82,7 +83,7 @@ export default function AbaParceiros({ parceiros, acompanhamento, ehMedico, edit
               </div>
             </li>
           ))}
-        </ul>
+        </ListaSuave>
       )}
     </div>
   )
@@ -103,7 +104,8 @@ function FormularioAtribuicao({ acompanhamentoId, atribuidos, aoAtribuir }) {
       })
   }, [])
 
-  if (contas === null) return null
+  // Já ocupa o lugar do formulário, para a lista não descer quando ele chegar
+  if (contas === null) return <BlocoEsqueleto className="h-[6.9rem] rounded-raio-pequeno" />
 
   const idsAtribuidos = new Set(atribuidos.map((a) => a.parceiro.id))
   const disponiveis = contas.filter((conta) => conta.ativo && !idsAtribuidos.has(conta.id))
@@ -138,7 +140,7 @@ function FormularioAtribuicao({ acompanhamentoId, atribuidos, aoAtribuir }) {
   }
 
   return (
-    <form className={`${ui.formulario} ${estilos.formularioDestaque}`} onSubmit={aoEnviar}>
+    <form className={`${ui.formulario} ${estilos.formularioDestaque} animate-entrar`} onSubmit={aoEnviar}>
       <Alerta tipo="erro">{erro}</Alerta>
       <div className={ui.acoes} style={{ alignItems: 'flex-end' }}>
         <div style={{ flex: '1 1 260px' }}>

@@ -42,6 +42,7 @@ import {
 } from '../utils/formatacao'
 import { estilos } from '../pages/estilosPaginas'
 import { useConfirmar } from './Confirmacao'
+import ListaSuave from './ListaSuave'
 import Modal from './Modal'
 import { agendaEstilos, classesCelulaDia } from './estilosAgenda'
 import Paginacao from './Paginacao'
@@ -312,10 +313,11 @@ export default function AgendaConsultas() {
           </div>
         </div>
 
+        {/* Calendário e lista entram com fade ao alternar */}
         {modo === 'calendario' ? (
-          <div>
+          <div key="calendario" className="animate-entrar">
             <div className={agendaEstilos.calendarioTopo}>
-              <span className={agendaEstilos.mesTitulo}>
+              <span key={`${mesReferencia.ano}-${mesReferencia.mes}`} className={cn(agendaEstilos.mesTitulo, 'animate-entrar')}>
                 {formatoMesAno.format(new Date(mesReferencia.ano, mesReferencia.mes, 1))}
               </span>
               <div className={agendaEstilos.navegacaoMes}>
@@ -446,7 +448,7 @@ export default function AgendaConsultas() {
             </div>
           </div>
         ) : (
-          <>
+          <div key="lista" className="animate-entrar">
             <div className={estilos.abasPacientes} role="tablist" aria-label="Situação das consultas">
               {ABAS.map((item, indice) => (
                 <button
@@ -477,17 +479,17 @@ export default function AgendaConsultas() {
                       {selecionada.vazio.frase}
                     </EstadoVazio>
                   ) : (
-                    <ul className={ui.lista}>
+                    <ListaSuave className={ui.lista}>
                       {dadosLista.itens.map((agendamento) => (
                         <ItemAgendamento key={agendamento.id} agendamento={agendamento} aoAlterar={atualizarTudo} />
                       ))}
-                    </ul>
+                    </ListaSuave>
                   )}
                 </div>
               )}
               <Paginacao dados={dadosLista} aoMudar={setPagina} carregando={carregandoLista} />
             </div>
-          </>
+          </div>
         )}
       </section>
 
@@ -504,7 +506,8 @@ export default function AgendaConsultas() {
             aoTentarNovamente={atualizarCalendario}
             aoMudarDia={mudarDiaModal}
             aoFechar={() => setModalAberto(false)}
-            // Horário clicado na grade, ou a sugestão para o dia ("Agendar neste dia"); o formulário recebe o foco
+            // Horário clicado na grade, ou a sugestão para o dia ("Agendar neste dia"); a tela rola até o
+            // formulário, que recebe o foco e o destaque
             aoAgendar={(valorCampo) => {
               setModalAberto(false)
               setDataPredefinida({ valor: valorCampo ?? sugestaoHorarioParaDia(diaModal), token: Date.now() })
@@ -518,6 +521,9 @@ export default function AgendaConsultas() {
     </>
   )
 }
+
+// A janela da agenda já está saindo quando a tela começa a rolar até o formulário
+const ESPERA_ROLAGEM_MS = 140
 
 function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
   const agora = useAgora()
@@ -540,8 +546,18 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
     setDataHora(dataPredefinida.valor)
   }
 
+  // Leva até aqui sem salto: o foco vem na hora, sem rolar, e a rolagem suave (scroll-behavior do html; direta
+  // com movimento reduzido) começa enquanto a janela sai. Depois o cartão e a data preenchida se destacam.
+  const cartao = useRef(null)
   useEffect(() => {
-    if (dataPredefinida?.valor) document.getElementById('agenda-busca')?.focus()
+    if (!dataPredefinida?.valor) return undefined
+    document.getElementById('agenda-busca')?.focus({ preventScroll: true })
+    const espera = setTimeout(() => {
+      // No celular o cartão quase ocupa a tela: aí o topo dele é que precisa aparecer
+      const alto = cartao.current.offsetHeight > window.innerHeight * 0.6
+      cartao.current.scrollIntoView({ block: alto ? 'start' : 'center' })
+    }, ESPERA_ROLAGEM_MS)
+    return () => clearTimeout(espera)
   }, [dataPredefinida])
 
   useEffect(() => {
@@ -593,7 +609,8 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
   const semPacientes = pacientes && pacientes.total === 0 && !busca
 
   return (
-    <section className={ui.cartao}>
+    <section ref={cartao} className={cn(ui.cartao, 'relative scroll-mt-6 ate-900:scroll-mt-32')}>
+      {tokenAplicado && <span key={tokenAplicado} className="destaque-chegada" aria-hidden="true" />}
       <div className={ui.cartaoCabecalho}>
         <h2>Agendar consulta</h2>
       </div>
@@ -629,13 +646,16 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
           </div>
           <div>
             <label htmlFor="agenda-data">Data e hora</label>
-            <CampoDataHora
-              id="agenda-data"
-              value={dataHora}
-              min={paraCampoDataHora(agora)}
-              onChange={setDataHora}
-              required
-            />
+            <div className="relative">
+              <CampoDataHora
+                id="agenda-data"
+                value={dataHora}
+                min={paraCampoDataHora(agora)}
+                onChange={setDataHora}
+                required
+              />
+              {tokenAplicado && <span key={tokenAplicado} className="destaque-chegada rounded-raio-pequeno" aria-hidden="true" />}
+            </div>
           </div>
         </div>
         <div>

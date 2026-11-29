@@ -97,8 +97,13 @@ export const estilos = {
   // Cabeçalho da lista de contas: abas, busca e botão de recolher. Some a borda quando a lista está recolhida.
   cabecalhoContas:
     'mb-4 flex items-center justify-between gap-2 border-b border-borda pb-[0.65rem] ' +
+    'transition-[margin,padding,border-color] duration-[260ms] ease-saida ' +
     'ate-760:flex-wrap ate-760:[&_.abas-pacientes]:flex-1 ' +
-    '[&:has(+[hidden])]:mb-0 [&:has(+[hidden])]:border-b-0 [&:has(+[hidden])]:pb-0',
+    '[&:has(+[inert])]:mb-0 [&:has(+[inert])]:border-transparent [&:has(+[inert])]:pb-0',
+  // Lista de contas que recolhe: altura de 1fr a 0fr com fade (o filho tem min-h-0 e overflow-hidden)
+  painelContas:
+    'grid grid-cols-[minmax(0,1fr)] grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-[260ms] ease-saida ' +
+    'inert:grid-rows-[0fr] inert:opacity-0',
   buscaContas:
     'relative ml-auto min-w-[200px] max-w-[390px] flex-1 [&_input]:w-full [&_input]:pr-[2.75rem] ' +
     'ate-760:order-1 ate-760:basis-full ate-760:min-w-0 ate-760:max-w-none',
@@ -107,11 +112,14 @@ export const estilos = {
   abasPacientes: 'abas-pacientes flex min-w-0 flex-wrap gap-2',
   abaPacientes:
     'inline-flex cursor-pointer items-center gap-2 rounded-raio-pequeno border border-transparent bg-transparent ' +
-    'px-3 py-[0.55rem] font-semibold text-texto-suave hover:bg-primaria-clara hover:text-primaria ' +
-    'aria-selected:border-primaria aria-selected:bg-primaria-clara aria-selected:text-primaria',
+    'px-3 py-[0.55rem] font-semibold text-texto-suave transition-[background-color,border-color,color] duration-150 ' +
+    'hover:bg-primaria-clara hover:text-primaria aria-selected:border-primaria aria-selected:bg-primaria-clara aria-selected:text-primaria',
   recolherContas:
     'inline-flex size-[2.75rem] shrink-0 cursor-pointer items-center justify-center rounded-raio-pequeno border ' +
-    'border-borda bg-superficie text-primaria hover:bg-primaria-clara',
+    'border-borda bg-superficie text-primaria transition-[background-color,scale] duration-150 ease-saida ' +
+    'hover:bg-primaria-clara active:scale-[0.97]',
+  // A seta aponta para cima com a lista aberta e gira ao recolher
+  setaRecolher: 'transition-transform duration-[260ms] ease-saida',
   contagem:
     'ml-1 inline-grid h-6 min-w-6 place-items-center rounded-full border border-borda bg-superficie-suave ' +
     'px-[0.4rem] align-middle text-[0.8rem] font-semibold text-texto-suave tabular-nums',
@@ -120,13 +128,13 @@ export const estilos = {
     'm-0 grid max-w-[780px] grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-[0.6rem] border-0 p-0 ' +
     '[&_legend]:mb-[0.3rem] [&_legend]:p-0 [&_legend]:text-[0.9rem] [&_legend]:font-medium',
   // Clicável: sobe 1px com a sombra de hover; a selecionada fica parada
-  opcao: `${OPCAO} border-borda transition-[border-color,box-shadow,translate] duration-150 ease-saida hover:-translate-y-px hover:border-primaria hover:shadow-sombra-hover`,
-  opcaoSelecionada: `${OPCAO} border-primaria bg-primaria-clara shadow-[0_0_0_1px_var(--cor-primaria)]`,
+  opcao: `${OPCAO} border-borda transition-[border-color,box-shadow,background-color,translate] duration-150 ease-saida hover:-translate-y-px hover:border-primaria hover:shadow-sombra-hover`,
+  opcaoSelecionada: `${OPCAO} transition-[border-color,box-shadow,background-color] duration-150 ease-saida border-primaria bg-primaria-clara shadow-[0_0_0_1px_var(--cor-primaria)]`,
   opcaoRotulo: 'font-semibold',
   opcaoDescricao: 'text-[0.82rem] font-normal text-texto-suave',
 
   // Lista da agenda, abaixo das abas
-  painelAgenda: 'mt-4',
+  painelAgenda: 'mt-4 scroll-mt-28 ate-900:scroll-mt-60',
 }
 
 /** Cor do ícone do resumo do Painel: sempre colorido, para identificar o tipo mesmo com zero. */

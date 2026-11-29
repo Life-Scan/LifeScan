@@ -6,6 +6,7 @@ import { acessosAnamnese, corrigirDadosBasicosAnamnese, exportarAnamnese, salvar
 import { CampoData } from '../../components/CamposMascarados'
 import Modal from '../../components/Modal'
 import { Alerta, EstadoVazio, estilos as ui } from '../../components/ui'
+import { cn } from '@/lib/utils'
 import { useAgora } from '../../hooks/useAgora'
 import { baixarBlob } from '../../utils/arquivos'
 import { ROTULOS_SEXO, formatarDataHora, formatarDataSemHora, paraCampoDataHora } from '../../utils/formatacao'
@@ -168,7 +169,7 @@ function TrilhaDeAcessos({ acessos }) {
     .join(' · ')
 
   return (
-    <p className={ui.ajuda}>
+    <p className={cn(ui.ajuda, 'animate-entrar')}>
       Registros de acesso (LGPD): {resumo}
       {grupos.length > 4 && ' · …'} — o histórico completo está no arquivo da exportação.
     </p>

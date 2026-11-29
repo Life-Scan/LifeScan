@@ -38,7 +38,7 @@ export const agendaEstilos = {
     'inline-flex h-[1.45rem] min-w-[1.45rem] items-center justify-center rounded-full bg-primaria px-1 text-white',
   contagemEventos:
     'rounded-full bg-primaria-clara px-[0.38rem] py-[0.05rem] text-[0.7rem] font-bold text-primaria-escura tabular-nums',
-  listaEventosDia: 'flex min-w-0 flex-col gap-[0.2rem]',
+  listaEventosDia: 'flex min-w-0 flex-col gap-[0.2rem] animate-entrar',
   eventoChip:
     'flex items-center gap-1 overflow-hidden rounded-[5px] px-[0.35rem] py-[0.12rem] text-[0.72rem] leading-[1.25] ' +
     'font-semibold text-ellipsis whitespace-nowrap',
@@ -64,7 +64,7 @@ export const agendaEstilos = {
   modalHoje: 'rounded-full bg-menu-destaque px-[0.55rem] py-[0.08rem] text-[0.74rem] font-bold text-menu',
   // No celular, a troca de dia desce para uma linha própria, abaixo do título e do X
   modalNavegacao: 'flex items-center gap-1 ate-720:order-last ate-720:w-full',
-  modalCorpo: 'min-h-[12rem] overflow-y-auto overscroll-contain px-[1.35rem] py-4 ate-720:px-4',
+  modalCorpo: 'min-h-[12rem] flex-1 overflow-y-auto overscroll-contain px-[1.35rem] py-4 ate-720:px-4',
   modalRodape:
     'flex flex-wrap justify-end gap-2 border-t border-borda bg-superficie-suave px-[1.35rem] py-[0.9rem] ' +
     'ate-720:px-4 ate-720:[&>button]:flex-1',

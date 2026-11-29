@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { mensagemDeErro } from '../../api/cliente'
 import { editarDocumento, enviarDocumento, excluirDocumento, revisarDocumento } from '../../api/servicos'
 import { useConfirmar } from '../../components/Confirmacao'
+import ListaSuave from '../../components/ListaSuave'
 import Modal from '../../components/Modal'
 import { Alerta, Anexo, CampoArquivo, EstadoVazio, Etiqueta, IconeTipo, estilos as ui } from '../../components/ui'
 import { cn } from '@/lib/utils'
@@ -115,7 +116,7 @@ export default function AbaDocumentos({
           </EstadoVazio>
         )
       ) : (
-        <ul className={ui.lista}>
+        <ListaSuave className={ui.lista}>
           {visiveis.map((documento) => (
             <ItemDocumento
               key={documento.id}
@@ -127,7 +128,7 @@ export default function AbaDocumentos({
               atualizar={atualizar}
             />
           ))}
-        </ul>
+        </ListaSuave>
       )}
     </div>
   )

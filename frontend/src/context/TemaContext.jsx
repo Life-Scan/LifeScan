@@ -1,4 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+
+import { movimentoReduzido } from '../utils/movimento'
 
 const CHAVE_STORAGE = 'lifescan-tema'
 const TemaContext = createContext(null)
@@ -19,8 +22,15 @@ export function TemaProvider({ children }) {
     window.localStorage.setItem(CHAVE_STORAGE, tema)
   }, [tema])
 
+  // A tela inteira passa de um tema ao outro com fade (View Transition). Onde não há suporte, troca na hora.
   function alternarTema() {
-    setTema((atual) => (atual === 'escuro' ? 'claro' : 'escuro'))
+    const proximo = tema === 'escuro' ? 'claro' : 'escuro'
+    const trocar = () => {
+      document.documentElement.classList.toggle('dark', proximo === 'escuro')
+      setTema(proximo)
+    }
+    if (!document.startViewTransition || movimentoReduzido()) trocar()
+    else document.startViewTransition(() => flushSync(trocar))
   }
 
   return (
