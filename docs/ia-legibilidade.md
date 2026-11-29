@@ -88,10 +88,16 @@ longe do limite, maior a confiança.
 
 Os seis limiares (`nitidez_minima`, `brilho_minimo`, `brilho_maximo`, `resolucao_minima_px`,
 `altura_texto_relativa_minima` e `angulo_maximo`) são calibrados por **busca coordenada** no conjunto
-de treino. O script ajusta um limiar de cada vez, com os outros fixos, testando candidatos (quantis
-do indicador ou valores fixos) e mantendo o que maximiza o **F1 macro** das cinco classes. Faz isso
-em algumas passadas. A busca em grade completa foi descartada porque seis limiares geram mais de 500
-mil combinações.
+de treino. O script ajusta um limiar de cada vez, com os outros fixos, e mantém o que maximiza o
+**F1 macro** das cinco classes. Faz isso em algumas passadas. A busca em grade completa foi
+descartada porque seis limiares geram mais de 500 mil combinações.
+
+Os candidatos de cada limiar são os **pontos médios entre valores vizinhos** observados no conjunto
+de treino. Para uma regra de um limiar só, o ponto médio entre dois valores é a única escolha que
+separa exatamente aqueles dois; o conjunto de pontos médios, portanto, cobre todas as partições
+possíveis. Uma grade por quantis deixava buracos: no brilho, os quantis saltavam de 231,8 para 242,6
+e nenhum candidato caía no vão onde estão as fotos estouradas (241 a 247), o que derrubava a
+acurácia de teste para 83,3%.
 
 O resultado fica em `ai-model/models/limiares.json`. O backend apenas lê esse arquivo: o modelo não
 é treinado em execução, e o frontend nunca acessa o modelo.
@@ -161,19 +167,23 @@ Com fundo escuro, essas imagens cairiam primeiro na regra de iluminação e o r�
 ### 6.1 Última calibração registrada (modelo 2.0)
 
 Números de `ai-model/models/limiares.json` e `ai-model/README.md`, da execução de `calibrar.py` em
-27/11/2026. Essa execução foi feita **antes** de o dataset de cinco classes entrar na `develop`, com
-36 fotos de teste e sem amostras de `torta` e `baixa_resolucao`:
+28/11/2026, com o dataset completo de cinco classes (200 imagens, 60 no teste):
 
 | Métrica | Componente | Baseline ("sempre `boa`") |
 |---|---|---|
-| Acurácia (teste, 36 fotos) | 100,0% | 33,3% |
-| F1 macro (5 classes) | 0,600 | 0,100 |
+| Acurácia (teste, 60 fotos) | 91,7% | 20,0% |
+| F1 macro (5 classes) | 0,913 | 0,067 |
 
-O F1 macro ficou em 0,600 porque duas das cinco classes não tinham amostras: o F1 delas entra como
-zero na média. Nas três classes presentes, o componente acertou todas as fotos de teste.
+| Classe | Precisão | Recall | F1 |
+|---|---|---|---|
+| `boa` | 1,00 | 1,00 | 1,00 |
+| `torta` | 1,00 | 1,00 | 1,00 |
+| `borrada` | 0,71 | 1,00 | 0,83 |
+| `iluminacao` | 1,00 | 1,00 | 1,00 |
+| `baixa_resolucao` | 1,00 | 0,58 | 0,74 |
 
-Limiares calibrados: `nitidez_minima = 96,02`, `brilho_minimo = 132,08`,
-`brilho_maximo = 231,64`, `resolucao_minima_px = 600`,
+Limiares calibrados: `nitidez_minima = 310,48`, `brilho_minimo = 132,08`,
+`brilho_maximo = 236,84`, `resolucao_minima_px = 600`,
 `altura_texto_relativa_minima = 0,0040`, `angulo_maximo = 8,00`.
 
 Figuras da calibração (em `ai-model/resultados/`):
@@ -183,11 +193,11 @@ Figuras da calibração (em `ai-model/resultados/`):
 - `histograma_nitidez.png`: distribuição da nitidez por classe;
 - `exemplos_lado_a_lado.png`: exemplos de entrada e classe prevista.
 
-### 6.2 Validação da integração com o dataset de cinco classes
+### 6.2 Validação da integração ponta a ponta
 
-Para conferir a integração ponta a ponta, as 60 fotos de teste do dataset de cinco classes foram
-enviadas, uma a uma, para a rota `POST /ai/verificar-qualidade` do backend. Os limiares usados foram
-os da seção 6.1. A validação foi feita em 27/11/2026.
+Para conferir que o backend reproduz a calibração, as 60 fotos de teste foram enviadas, uma a uma,
+para a rota `POST /ai/verificar-qualidade`, autenticadas como médico. O resultado bateu com o do
+script de calibração: **55 acertos em 60** (91,7% de acurácia, F1 macro 0,913).
 
 | Real \ Previsto | boa | torta | borrada | iluminacao | baixa_resolucao |
 |---|---|---|---|---|---|
@@ -195,23 +205,17 @@ os da seção 6.1. A validação foi feita em 27/11/2026.
 | **torta** | 0 | 12 | 0 | 0 | 0 |
 | **borrada** | 0 | 0 | 12 | 0 | 0 |
 | **iluminacao** | 0 | 0 | 0 | 12 | 0 |
-| **baixa_resolucao** | 5 | 0 | 0 | 0 | 7 |
+| **baixa_resolucao** | 0 | 0 | 5 | 0 | 7 |
 
-| Métrica | Valor |
-|---|---|
-| Acurácia | 91,7% (55 de 60) |
-| F1 macro | 0,913 |
-| F1 por classe | `boa` 0,83 · `torta` 1,00 · `borrada` 1,00 · `iluminacao` 1,00 · `baixa_resolucao` 0,74 |
+Os cinco erros são todos do mesmo tipo: foto de **documento distante**, rotulada `baixa_resolucao`,
+que o componente chama de `borrada`. Nela a tabela da página funde as faixas de texto num bloco só, a
+altura relativa sai `1,0` (acima do limiar, então não dispara a regra de tamanho do texto) e a nitidez
+cai, então a regra de foco age primeiro. O motivo exibido ("fora de foco") fica errado, mas a foto
+continua sinalizada como ilegível.
 
-Os cinco erros são todos de `baixa_resolucao` classificada como `boa`. O provável motivo é o caso
-"documento longe": a resolução da foto é alta (1600×2133 px) e só a altura relativa do texto denuncia
-o problema. Com o limiar atual (0,0040), parte dessas fotos passa como boa. Para o usuário, o efeito
-é a ausência de aviso, nunca um bloqueio.
-
-> **Pendente:** recalibrar com `calibrar.py` sobre o dataset de cinco classes, já presente na
-> `develop`. Isso atualiza `limiares.json`, as métricas da seção 6.1 e as figuras. A expectativa é que
-> a calibração ajuste `altura_texto_relativa_minima` e corrija a maior parte dos erros acima. Depois
-> da recalibração, esta seção deve ser atualizada com os números novos.
+O efeito para o usuário é sempre um aviso, nunca um bloqueio. E, como `borrada` também é ilegível,
+**nenhuma foto ilegível foi classificada como legível**: na decisão binária (`boa` ou `torta` =
+legível), o componente acertou as 60 fotos.
 
 ## 7. Limitações
 
@@ -223,8 +227,10 @@ o problema. Com o limiar atual (0,0040), parte dessas fotos passa como boa. Para
 - **Prints de tela** podem parecer nítidos mesmo com baixa qualidade real.
 - **Papel muito claro ou sem textura** reduz o contraste das faixas de texto e a confiança da medida
   de altura e inclinação.
-- **Documento longe** é o caso mais difícil (seção 6.2), porque a imagem tem resolução alta e só o
-  tamanho relativo do texto denuncia o problema.
+- **Documento longe** é o caso mais difícil (seção 6.2): a imagem tem resolução alta e só o tamanho
+  relativo do texto denuncia o problema. A tabela da página funde as faixas de texto, a altura
+  relativa chega a `1,0` e a foto cai em `borrada`. O aviso continua correto (a foto é ilegível), mas
+  o motivo exibido é o errado.
 - **Um problema por vez.** A resposta traz uma única classe, a primeira na ordem das regras. Uma foto
   escura e torta recebe só o aviso de iluminação.
 - **Formatos.** A rota aceita JPG, PNG e WEBP. Outros formatos de imagem (como GIF) não são
