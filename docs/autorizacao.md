@@ -32,7 +32,7 @@ Todas as recusas de identidade são **401** com `WWW-Authenticate: Bearer` e men
 |---|---|
 | Médico | é o `medico_id` do acompanhamento |
 | Paciente | é o `paciente_id` do acompanhamento |
-| Parceiro | existe linha em `atribuicoes` ligando o parceiro àquele acompanhamento |
+| Parceiro | existe linha em `acompanhamento_parceiros` ligando o parceiro àquele acompanhamento |
 | Colaborador | não tem vínculo nenhum — só a agenda |
 
 O parceiro atribuído entra apenas nas rotas marcadas com `permitir_parceiro=True`: anamnese,
@@ -92,7 +92,7 @@ existe. Quando a pessoa já enxerga o recurso ou o acompanhamento, o limite é a
   continua visível (guarda legal, CFM 1.821/2007).
 - `GET /follow-ups/{id}/anamnesis/portabilidade` devolve tudo o que o sistema guarda do titular
   (anamnese, consentimentos e acessos).
-- Cada leitura ou escrita da anamnese gera um registro em `registro_acesso`, pseudônimo e sem FK:
+- Cada leitura ou escrita da anamnese gera um registro em `registros_acesso`, pseudônimo e sem FK:
   ele sobrevive à exclusão da conta.
 
 ## Onde isso está no código
