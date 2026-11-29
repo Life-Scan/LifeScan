@@ -115,10 +115,10 @@ email e o chat entre médico e paciente.
   entrar com ela liga `deve_trocar_senha`, e o backend bloqueia as rotas do sistema até a pessoa
   definir a senha. Só as rotas de autenticação continuam acessíveis: `/auth/me`,
   `/auth/set-password` e `/auth/consentimento`.
-- **Definir a senha só existe nesse momento** (`POST /auth/set-password`, apenas `nova_senha`): a
-  pessoa acabou de provar que tem a provisória, então ela não é pedida de novo. Fora disso a rota
-  responde 403. A opção "alterar senha" foi removida por não fazer sentido no fluxo; o caminho
-  para trocar é "esqueci minha senha".
+- **Definir a senha só existe nesse momento** (`POST /auth/set-password`, com `nova_senha` e, para o
+  paciente, `aceite_lgpd`): a pessoa acabou de provar que tem a provisória, então a senha atual não
+  é pedida de novo. Fora disso a rota responde 403. A opção "alterar senha" foi removida por não
+  fazer sentido no fluxo; o caminho para trocar é "esqueci minha senha".
 - A senha provisória convive com a definitiva: pedir "esqueci minha senha" **não invalida a senha
   atual**, para que ninguém consiga trancar a conta de outra pessoa só sabendo o email.
 - Uma nova senha provisória substitui a anterior.
@@ -209,8 +209,8 @@ email e o chat entre médico e paciente.
 - O sistema visual (variáveis, componentes, status → cor, regras para telas novas) está em
   [frontend/DESIGN.md](../frontend/DESIGN.md).
 - Menu lateral em telas largas e barra no topo em telas estreitas.
-- **Pacientes e parceiros ficam em uma única tela** (`/usuarios`): o tipo é escolhido no formulário
-  e as listas aparecem em seções separadas.
+- **Pacientes, parceiros e colaboradores ficam em telas separadas** (`/pacientes`, `/parceiros` e
+  `/colaboradores`), que reutilizam o mesmo componente de lista; a conta nova é criada no Painel.
 - Confirmações (desativar conta, encerrar acompanhamento, cancelar solicitação, remover parceiro) usam uma
   janela própria (`useConfirmar`), não o `window.confirm` do navegador.
 - A linha do tempo é montada a partir de `dados` de cada evento, com etiquetas de status.
@@ -231,10 +231,10 @@ email e o chat entre médico e paciente.
 | [ia-legibilidade.md](ia-legibilidade.md) | componente de IA: indicadores, calibração e resultados |
 | [lgpd.md](lgpd.md) | criptografia da anamnese, consentimento e retenção |
 | [paginacao.md](paginacao.md) | paginação e o `UNION ALL` da linha do tempo |
-| [diagramas.md](diagramas.md) | diagramas de classes, componentes e sequências |
+| [diagramas.md](diagramas.md) | diagramas de classes, ER e casos de uso |
 
 ## Próximas fases
 
 | Fase | Conteúdo |
 |---|---|
-| **9. Endurecimento** | Limite de tentativas de login e de pedidos de senha, testes cobrindo os três tipos de usuário. |
+| **9. Endurecimento** | Limite de tentativas de login e de pedidos de senha, testes cobrindo os quatro tipos de usuário. |

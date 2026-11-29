@@ -8,7 +8,7 @@ Agora, o cabeçalho carrega independentemente e cada aba busca somente o própri
 
 ## Listas paginadas
 
-As telas de contas (pacientes e parceiros, ativos e desativados), acompanhamentos, consultas, solicitações, documentos e linha do tempo usam páginas de 20 registros. Anterior e Próxima permitem acessar todos os registros.
+As telas de contas (pacientes, parceiros e colaboradores, ativos e desativados), acompanhamentos, consultas, solicitações, documentos, linha do tempo e agenda usam páginas de 20 registros. Anterior e Próxima permitem acessar todos os registros.
 
 As rotas de listagem aceitam `pagina` (a partir de 1) e `tamanho` (1 a 100; padrão 20). Quando `pagina` é informada, a resposta é:
 

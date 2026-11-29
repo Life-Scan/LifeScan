@@ -145,9 +145,9 @@ python -m scripts.testar_smtp --para seu-email@exemplo.com
 
 ### Dados de exemplo (opcional)
 
-Cria um paciente e um parceiro já com senha definida e um acompanhamento com anamnese preenchida,
-parceiro atribuído, consulta, solicitações (uma vencida e uma destinada ao parceiro) e um
-documento aguardando revisão. Se ainda não houver médico,
+Cria um paciente, um parceiro e um colaborador já com senha definida e um acompanhamento com
+anamnese preenchida, parceiro atribuído, consulta, solicitações (uma vencida e uma destinada ao
+parceiro) e um documento aguardando revisão. Se ainda não houver médico,
 cria também o médico de exemplo.
 
 ```powershell
@@ -207,9 +207,9 @@ Build de produção: `npm run build` (gera `frontend/dist`).
 - **Painel de pendências**: o médico vê documentos para revisar e solicitações vencidas ou perto
   do prazo; o paciente vê o que precisa fazer (vencidas em destaque) e as consultas extras
   marcadas; o parceiro vê as solicitações destinadas a ele.
-- **Pacientes e parceiros** (médico): uma tela só. No formulário, o médico escolhe se está
-  cadastrando um paciente ou um parceiro; abaixo, uma seção lista os pacientes e outra os
-  parceiros, com reenviar acesso e desativar/reativar.
+- **Pacientes, parceiros e colaboradores** (médico): uma tela para cada tipo (`/pacientes`,
+  `/parceiros`, `/colaboradores`), com busca, abas de ativos e desativados, edição, reenviar
+  acesso e desativar/reativar. A conta nova é criada no Painel, no formulário "Novo usuário".
 - **Acompanhamentos**: lista (médico), o acompanhamento do paciente, ou os pacientes atribuídos (parceiro);
   abertura de novo acompanhamento (médico).
 - **Página do acompanhamento**: passo atual (o médico altera clicando), encerrar/reabrir, e abas de

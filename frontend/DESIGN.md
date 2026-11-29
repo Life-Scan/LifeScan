@@ -501,5 +501,6 @@ alguém → `alerta`; problema → `perigo`; futuro/informativo → `info`; ence
   do menu (`bg-menu` e `--cor-menu-luz`, com o gradiente vindo do canto oposto ao do menu); o verde
   principal já usa `primaria`. As outras telas de acesso (esqueci a senha, definir senha)
   usam a moldura `TelaAcesso.jsx`, só com tokens.
-- Não há tema escuro (`color-scheme: light`). Se for criado, ele deve sair só da troca das
-  variáveis de `:root`.
+- **Tema escuro:** o botão no cabeçalho alterna claro/escuro (`TemaContext`), aplicando a classe
+  `dark` no `<html>` e guardando a escolha em `lifescan-tema`; sem escolha salva, segue o tema do
+  sistema. A troca vem só das variáveis de `.dark` em `index.css`; não duplique cores nos componentes.
