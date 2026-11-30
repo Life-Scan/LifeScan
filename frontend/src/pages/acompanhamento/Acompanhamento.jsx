@@ -157,7 +157,18 @@ function ConteudoAba({ aba, solicitacaoInicial, ...contexto }) {
   const [tipos, setTipos] = useState([])
   const [recentes, setRecentes] = useState(false)
   const [categoria, setCategoria] = useState('')
+  const [busca, setBusca] = useState('')
+  const [buscaAplicada, setBuscaAplicada] = useState('')
   const base = `/follow-ups/${acompanhamento.id}`
+  // Busca ao digitar, com uma pausa: cada consulta pode rodar OCR na primeira vez.
+  useEffect(() => {
+    if (aba !== 'documentos') return undefined
+    const temporizador = setTimeout(() => {
+      setBuscaAplicada(busca.trim())
+      setPagina(1)
+    }, 400)
+    return () => clearTimeout(temporizador)
+  }, [aba, busca])
   const { dados, erro, carregando, atualizar } = useAtualizacaoPeriodica(async () => {
     const parametros = { pagina }
     if (aba === 'anamnese') return { anamnese: await servicos.obterAnamnese(acompanhamento.id) }
@@ -172,11 +183,15 @@ function ConteudoAba({ aba, solicitacaoInicial, ...contexto }) {
       return { lista, parceiros }
     }
     const [lista, solicitacoes] = await Promise.all([
-      servicos.obterPagina(`${base}/documents`, { ...parametros, categoria: categoria || undefined }),
+      servicos.obterPagina(`${base}/documents`, {
+        ...parametros,
+        categoria: categoria || undefined,
+        busca: buscaAplicada.length >= 2 ? buscaAplicada : undefined,
+      }),
       servicos.listarSolicitacoes(acompanhamento.id, { status: 'pendente' }),
     ])
     return { lista, solicitacoes }
-  }, undefined, [pagina, tipos.join(','), recentes, categoria])
+  }, undefined, [pagina, tipos.join(','), recentes, categoria, buscaAplicada], aba === 'documentos')
   useEffect(() => { if (dados?.lista) setPagina(dados.lista.pagina) }, [dados?.lista?.pagina])
 
   const atualizarTudo = async () => { await Promise.all([atualizar(), atualizarCabecalho()]) }
@@ -195,7 +210,7 @@ function ConteudoAba({ aba, solicitacaoInicial, ...contexto }) {
         {aba === 'linha' && <AbaLinhaDoTempo eventos={dados.lista.itens} filtro={tipos} setFiltro={(valor) => mudarFiltro(setTipos, valor)} recentesPrimeiro={recentes} setRecentesPrimeiro={(valor) => mudarFiltro(setRecentes, valor)} {...propriedades} />}
         {aba === 'consultas' && <AbaConsultas consultas={dados.lista.itens} {...propriedades} />}
         {aba === 'solicitacoes' && <AbaSolicitacoes solicitacoes={dados.lista.itens} parceiros={dados.parceiros} {...propriedades} />}
-        {aba === 'documentos' && <AbaDocumentos documentos={dados.lista.itens} solicitacoes={dados.solicitacoes} solicitacaoInicial={solicitacaoInicial} filtro={categoria} setFiltro={(valor) => mudarFiltro(setCategoria, valor)} {...propriedades} />}
+        {aba === 'documentos' && <AbaDocumentos documentos={dados.lista.itens} solicitacoes={dados.solicitacoes} solicitacaoInicial={solicitacaoInicial} filtro={categoria} setFiltro={(valor) => mudarFiltro(setCategoria, valor)} busca={busca} setBusca={setBusca} buscaAplicada={buscaAplicada} carregando={carregando} {...propriedades} />}
       </div>}
       <Paginacao dados={dados?.lista} aoMudar={setPagina} carregando={carregando} />
     </>

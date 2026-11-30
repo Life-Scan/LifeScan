@@ -5,6 +5,7 @@ from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, DataHora, agora_utc, coluna_enum
+from app.db.cripta import TextoCriptografadoLongo
 from app.models.arquivo import Arquivo
 from app.models.usuario import Usuario
 
@@ -43,6 +44,9 @@ class Documento(Base):
     )
     observacao_revisao: Mapped[str | None] = mapped_column(Text)
     revisado_em: Mapped[datetime | None] = mapped_column(DataHora)
+    # Cache da extração de texto (JSON cifrado em repouso), usado pela busca.
+    extracao_texto: Mapped[str | None] = mapped_column(TextoCriptografadoLongo)
+    extracao_texto_em: Mapped[datetime | None] = mapped_column(DataHora)
     criado_em: Mapped[datetime] = mapped_column(DataHora, default=agora_utc)
 
     enviado_por: Mapped[Usuario] = relationship()

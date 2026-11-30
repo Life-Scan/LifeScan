@@ -292,12 +292,20 @@ flowchart TD
 | Camada | Onde |
 |---|---|
 | Backend | `backend/app/services/extracao_texto.py` |
-| Rota | `GET /documents/{id}/text` em `backend/app/routers/documentos.py` |
-| Schema | `TextoDocumentoSaida` em `backend/app/schemas/documento.py` |
+| Busca | `backend/app/services/busca_documentos.py` |
+| Rota | `GET /documents/{id}/text` e `GET /follow-ups/{id}/documents?busca=` em `backend/app/routers/documentos.py` |
+| Schema | `TextoDocumentoSaida` e `DocumentoBuscaSaida` em `backend/app/schemas/documento.py` |
 
 A rota usa as mesmas regras de acesso da listagem: médico e paciente leem todos os documentos do
 acompanhamento; o parceiro atribuído lê apenas os que ele mesmo enviou; colaborador não tem acesso.
-A extração é **sob demanda**: o texto não é gravado no banco, e cada chamada relê o arquivo.
+
+A extração é **sob demanda**, mas o resultado é guardado em cache cifrado: a primeira leitura (ou a
+primeira busca que precisa do documento) grava um JSON em `documentos.extracao_texto`, cifrado com
+Fernet como os textos clínicos da anamnese. As chamadas seguintes reutilizam o cache e não releem o
+arquivo. O cache só existe para a busca; a rota de texto continua devolvendo o mesmo contrato.
+
+A busca no texto (`?busca=`) ignora maiúsculas e acentos, exige todos os termos e devolve o `trecho`
+que casou em cada documento. Como o texto é cifrado em repouso, o filtro roda em Python, não no SQL.
 
 Exemplo de resposta:
 
