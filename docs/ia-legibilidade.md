@@ -4,6 +4,9 @@ Componente de Inteligência Artificial do LifeScan, no eixo **Computação Visua
 descreve o que o componente faz, como funciona, de onde vêm os dados, os resultados obtidos, as
 limitações e como reproduzir tudo. Ele serve de base para a seção de IA do relatório do projeto.
 
+Além de avaliar a qualidade da captura, o componente **extrai o texto** dos documentos enviados —
+texto nativo de TXT, DOCX e PDF digital, e OCR local de imagens e PDF escaneado (seção 8).
+
 ## 1. Problema e objetivo
 
 No LifeScan, o paciente e os parceiros enviam fotos de documentos: exames, laudos, planos e
@@ -109,6 +112,8 @@ O resultado fica em `ai-model/models/limiares.json`. O backend apenas lê esse a
 | Modelo | `ai-model/models/limiares.json` | Limiares calibrados e métricas da última calibração |
 | Backend | `backend/app/services/qualidade_imagem.py` | Mede os indicadores e classifica |
 | Backend | `POST /ai/verificar-qualidade` (`backend/app/routers/ia.py`) | Recebe a foto (`multipart/form-data`, campo `arquivo`), exige login, respeita o limite de upload |
+| Backend | `backend/app/services/extracao_texto.py` | Extrai texto nativo (TXT, DOCX, PDF digital) e faz OCR de imagens e PDF escaneado (seção 8) |
+| Backend | `GET /documents/{id}/text` (`backend/app/routers/documentos.py`) | Devolve o texto do documento sob demanda, com as mesmas regras de acesso dos documentos |
 | Frontend | `verificarQualidade()` em `frontend/src/api/servicos.js` | Chama a rota |
 | Frontend | `CampoArquivo` em `frontend/src/components/ui.jsx` | Chama a IA quando o arquivo é imagem e mostra o aviso abaixo da miniatura |
 
@@ -222,8 +227,9 @@ legível), o componente acertou as 60 fotos.
 - **Dados sintéticos.** Os limiares foram calibrados com páginas desenhadas por código. Fotos reais
   têm sombras, reflexos, papel amassado e fundos variados. Os limiares devem ser recalibrados com
   fotos reais de documentos genéricos (sem rostos e sem dados pessoais), usando o mesmo script.
-- **Qualidade de captura, não conteúdo.** O componente não lê o documento. Uma foto nítida de um
-  documento errado passa como `boa`. Ler o conteúdo seria OCR, uma evolução futura.
+- **Qualidade de captura, não conteúdo.** A classificação de legibilidade não lê o documento: uma
+  foto nítida de um documento errado passa como `boa`. A leitura do conteúdo é feita à parte, pela
+  extração de texto (seção 8), que também não valida se o documento é o correto.
 - **Prints de tela** podem parecer nítidos mesmo com baixa qualidade real.
 - **Papel muito claro ou sem textura** reduz o contraste das faixas de texto e a confiança da medida
   de altura e inclinação.
@@ -236,7 +242,92 @@ legível), o componente acertou as 60 fotos.
 - **Formatos.** A rota aceita JPG, PNG e WEBP. Outros formatos de imagem (como GIF) não são
   analisados, e o envio segue sem aviso.
 
-## 8. Como reproduzir
+## 8. Extração de texto dos documentos (OCR)
+
+### 8.1 Problema e objetivo
+
+O médico precisa ler o conteúdo dos documentos que chegam ao acompanhamento. Boa parte chega como
+foto ou PDF escaneado, sem texto selecionável. A extração devolve o texto para consulta pela API, sem
+alterar o arquivo original e sem gravar o conteúdo no banco.
+
+### 8.2 Formatos
+
+| Formato | Como o texto é obtido | Método |
+|---|---|---|
+| `txt` | Decodificação UTF-8 (com/sem BOM), com fallback `cp1252`/`latin-1` | `nativo` |
+| `docx` | Parágrafos e tabelas via `python-docx` | `nativo` |
+| `pdf` digital | Texto nativo de cada página | `nativo` |
+| `pdf` escaneado | Página renderizada a 200 DPI e enviada ao OCR | `ocr` |
+| `png`, `jpg`, `jpeg`, `webp` | OCR | `ocr` |
+| `dcm` | Sem extração (a rota responde `415`) | — |
+
+Em PDFs com páginas mistas (umas com texto, outras escaneadas), o método é `misto`.
+
+### 8.3 Como funciona
+
+- O OCR é **local**: RapidOCR + ONNX Runtime, modelos PP-OCRv6 small no idioma português, que já vêm
+  no pacote. Nenhum arquivo sai do servidor — requisito de LGPD e de funcionamento offline.
+- O motor é carregado uma vez por processo e a inferência é serializada (o RapidOCR não garante uso
+  concorrente).
+- Uma página de PDF só vai para o OCR quando o texto nativo tem menos de 40 caracteres. Isso evita
+  OCR desnecessário em PDFs digitais e cobre páginas escaneadas.
+- Limites: 20 páginas por PDF e 200 mil caracteres por resposta. O excedente é informado no campo
+  `aviso`.
+
+```mermaid
+flowchart TD
+    A["GET /documents/{id}/text"] --> B{"Extensão"}
+    B -->|"txt / docx"| C["Leitura nativa"]
+    B -->|"pdf"| D["PyMuPDF: texto por página"]
+    D --> E{"Página tem texto?"}
+    E -->|"sim"| F["Texto nativo"]
+    E -->|"não"| G["Renderiza a 200 DPI"]
+    G --> H["RapidOCR (local)"]
+    B -->|"imagem"| H
+    C & F & H --> I["Limpeza, limites e resposta"]
+```
+
+### 8.4 Integração
+
+| Camada | Onde |
+|---|---|
+| Backend | `backend/app/services/extracao_texto.py` |
+| Rota | `GET /documents/{id}/text` em `backend/app/routers/documentos.py` |
+| Schema | `TextoDocumentoSaida` em `backend/app/schemas/documento.py` |
+
+A rota usa as mesmas regras de acesso da listagem: médico e paciente leem todos os documentos do
+acompanhamento; o parceiro atribuído lê apenas os que ele mesmo enviou; colaborador não tem acesso.
+A extração é **sob demanda**: o texto não é gravado no banco, e cada chamada relê o arquivo.
+
+Exemplo de resposta:
+
+```json
+{
+  "documento_id": 12,
+  "texto": "Laudo de exames\nPaciente: Maria da Conceição Oliveira\nHemoglobina: 13,8 g/dL",
+  "metodo": "ocr",
+  "paginas": 1,
+  "confianca_media": 0.997,
+  "aviso": null
+}
+```
+
+Erros: `415` para DICOM, arquivo corrompido ou formato sem extração; `503` quando as bibliotecas de
+OCR/PDF não estão instaladas; `404`/`403` conforme o acesso ao documento.
+
+### 8.5 Limitações
+
+- **Manuscrito** não é reconhecido com confiabilidade; o modelo é treinado em texto impresso.
+- **Tabelas e colunas** podem perder o alinhamento: o texto sai na ordem de leitura do OCR, não como
+  tabela.
+- **Qualidade da captura** importa: fotos borradas ou escuras reduzem a confiança e podem gerar texto
+  incompleto. A verificação de qualidade (seções 1 a 6) ajuda a evitar esse caso antes do envio.
+- **PDF protegido por senha** é recusado com `415`.
+- **DICOM** não tem extração de texto nesta versão.
+- **Custo:** o OCR é a parte mais lenta da rota; por isso os limites de páginas e a serialização do
+  motor.
+
+## 9. Como reproduzir
 
 Requisitos: Python 3.11 ou superior.
 
@@ -261,9 +352,20 @@ Para ver o componente funcionando no sistema:
    borrada mostra o aviso amarelo abaixo da miniatura, e uma foto boa não mostra nada.
 4. O botão **Enviar** funciona nos dois casos.
 
+A extração de texto usa as dependências de `backend/requirements.txt` (`rapidocr`, `onnxruntime`,
+`pymupdf` e `python-docx`). Os modelos PP-OCRv6 small vêm no pacote `rapidocr`; não há download em
+tempo de execução.
+
 Os testes automatizados da rota ficam em `backend/tests/test_ia.py`:
 
 ```powershell
 cd backend
 .venv\Scripts\python -m pytest tests/test_ia.py
+```
+
+Os testes da extração de texto ficam em `backend/tests/test_extracao_texto.py`:
+
+```powershell
+cd backend
+.venv\Scripts\python -m pytest tests/test_extracao_texto.py
 ```

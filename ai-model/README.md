@@ -18,6 +18,19 @@ imagem e responde com uma das 5 classes do contrato:
 
 O aviso é **orientativo** — não bloqueia o envio.
 
+## Extração de texto (OCR)
+
+O componente também lê o conteúdo dos documentos enviados. A extração roda no backend, com
+RapidOCR + ONNX Runtime (modelos PP-OCRv6 small em português), sem serviço externo:
+
+- **TXT, DOCX e PDF digital:** texto nativo;
+- **imagens (PNG, JPG, WEBP) e PDF escaneado:** OCR local;
+- **DICOM:** sem extração nesta versão.
+
+A rota `GET /documents/{id}/text` devolve o texto sob demanda, sem gravar no banco. Formatos, limites
+e limitações estão em [`docs/ia-legibilidade.md`](../docs/ia-legibilidade.md#8-extração-de-texto-dos-documentos-ocr);
+as dependências ficam em `backend/requirements.txt`.
+
 ## Como funciona
 
 Para cada foto o OpenCV calcula seis indicadores (com a mesma fórmula do backend):
@@ -127,7 +140,7 @@ F1 = 1,00; `baixa_resolucao` fica em 0,74 (recall 0,58) e `borrada` em 0,83
   `baixa_resolucao`. O aviso continua correto (a foto é ilegível), mas o motivo
   exibido é o errado.
 - Papel sem textura e documentos muito claros reduzem a confiança.
-- O componente avalia a **qualidade da captura**, não o conteúdo do documento
-  (leitura do conteúdo seria OCR — evolução futura).
+- O componente avalia a **qualidade da captura** e extrai o **texto** do documento;
+  ele não valida se o conteúdo é o documento certo nem interpreta valores clínicos.
 - A calibração atual usa dados sintéticos; com fotos reais da equipe os
   limiares devem ser recalibrados (mesmo comando).
