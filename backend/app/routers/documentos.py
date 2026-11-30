@@ -15,10 +15,27 @@ from app.models.documento import CategoriaDocumento, Documento, StatusDocumento
 from app.models.acompanhamento import Acompanhamento
 from app.models.solicitacao import TIPOS_ATENDIDOS_POR_ENVIO, Solicitacao, StatusSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.documento import DocumentoEdicao, DocumentoSaida, RevisaoEntrada
+from app.schemas.documento import (
+    DocumentoEdicao,
+    DocumentoSaida,
+    RevisaoEntrada,
+    TextoDocumentoSaida,
+)
 from app.schemas.paginacao import Pagina, Paginacao, paginar
 from sqlalchemy.orm import selectinload
-from app.services.armazenamento import confirmar_ou_remover, remover_do_disco, salvar_upload
+from app.services.armazenamento import (
+    caminho_do_arquivo,
+    confirmar_ou_remover,
+    extrair_extensao,
+    remover_do_disco,
+    salvar_upload,
+)
+from app.services.extracao_texto import (
+    ErroArquivoInvalido,
+    ErroComponenteIndisponivel,
+    ErroFormatoNaoSuportado,
+    extrair_texto,
+)
 
 router = APIRouter(tags=["Documentos"])
 
@@ -111,6 +128,52 @@ def listar_documentos(
     if categoria is not None:
         consulta = consulta.where(Documento.categoria == categoria)
     return paginar(sessao, consulta.order_by(Documento.criado_em.desc(), Documento.id.desc()), paginacao)
+
+
+@router.get("/documents/{documento_id}/text", response_model=TextoDocumentoSaida)
+def ler_texto_documento(
+    documento_id: int,
+    usuario: Usuario = Depends(obter_usuario_atual),
+    sessao: Session = Depends(obter_sessao),
+) -> TextoDocumentoSaida:
+    """Extrai o texto do documento sob demanda, sem gravar o conteúdo no banco.
+
+    Usa o texto nativo de TXT, DOCX e PDF digital; imagens e PDF escaneado passam
+    por OCR local. O parceiro só lê os documentos que ele mesmo enviou.
+    """
+    documento = sessao.get(Documento, documento_id)
+    if documento is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, DOCUMENTO_NAO_ENCONTRADO)
+
+    carregar_acompanhamento_com_acesso(
+        sessao, usuario, documento.acompanhamento_id, permitir_parceiro=True
+    )
+    if usuario.tipo_usuario == TipoUsuario.parceiro and documento.enviado_por_id != usuario.id:
+        # O parceiro nem enxerga os documentos de outras pessoas
+        raise HTTPException(status.HTTP_404_NOT_FOUND, DOCUMENTO_NAO_ENCONTRADO)
+
+    try:
+        conteudo = caminho_do_arquivo(documento.arquivo).read_bytes()
+    except FileNotFoundError:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Arquivo do documento não encontrado."
+        ) from None
+
+    try:
+        resultado = extrair_texto(conteudo, extrair_extensao(documento.arquivo.nome_original))
+    except (ErroFormatoNaoSuportado, ErroArquivoInvalido) as erro:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(erro)) from erro
+    except ErroComponenteIndisponivel as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
+
+    return TextoDocumentoSaida(
+        documento_id=documento.id,
+        texto=resultado.texto,
+        metodo=resultado.metodo,
+        paginas=resultado.paginas,
+        confianca_media=resultado.confianca_media,
+        aviso=resultado.aviso,
+    )
 
 
 @router.patch("/documents/{documento_id}/review", response_model=DocumentoSaida)

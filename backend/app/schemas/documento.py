@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.documento import CategoriaDocumento, StatusDocumento
@@ -40,3 +42,17 @@ class DocumentoSaida(SchemaSaida):
     criado_em: DataHoraUTC
     enviado_por: UsuarioResumo
     arquivo: ArquivoSaida
+
+
+MetodoExtracao = Literal["nativo", "ocr", "misto"]
+
+
+class TextoDocumentoSaida(BaseModel):
+    """Texto lido do documento, extraído sob demanda (não fica gravado no banco)."""
+
+    documento_id: int
+    texto: str
+    metodo: MetodoExtracao
+    paginas: int
+    confianca_media: float | None
+    aviso: str | None
