@@ -1,7 +1,7 @@
 """etapas personalizadas do acompanhamento
 
 Revision ID: c4e8a1b2d3f4
-Revises: b32d90c46e81
+Revises: a4803c4c850a
 Create Date: 2026-12-01 16:30:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "c4e8a1b2d3f4"
-down_revision: Union[str, None] = "b32d90c46e81"
+down_revision: Union[str, None] = "a4803c4c850a"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
