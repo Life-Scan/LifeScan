@@ -1,6 +1,6 @@
 """Importa todos os modelos para que fiquem registrados em Base.metadata (usado pelo Alembic)."""
 
-from app.models.acompanhamento import Acompanhamento, PassoAcompanhamento, StatusAcompanhamento
+from app.models.acompanhamento import Acompanhamento, EtapaAcompanhamento, PassoAcompanhamento, StatusAcompanhamento
 from app.models.agendamento import Agendamento, StatusAgendamento
 from app.models.anamnese import Anamnese, Sexo
 from app.models.arquivo import Arquivo
@@ -15,6 +15,7 @@ from app.models.usuario import TipoUsuario, Usuario
 
 __all__ = [
     "Acompanhamento",
+    "EtapaAcompanhamento",
     "Agendamento",
     "Anamnese",
     "Arquivo",

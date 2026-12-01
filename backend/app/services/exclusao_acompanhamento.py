@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import obter_configuracoes
-from app.models.acompanhamento import Acompanhamento
+from app.models.acompanhamento import Acompanhamento, EtapaAcompanhamento
 from app.models.agendamento import Agendamento
 from app.models.anamnese import Anamnese
 from app.models.arquivo import Arquivo
@@ -66,7 +66,7 @@ def excluir_dados_acompanhamento(sessao: Session, acompanhamento: Acompanhamento
         # Documentos dependem de arquivos e solicitações; prescrições dependem de consultas.
         sessao.execute(delete(Documento).where(Documento.acompanhamento_id == acompanhamento.id))
         sessao.execute(delete(Prescricao).where(Prescricao.consulta_id.in_(consulta_ids)))
-        for modelo in (Consulta, Solicitacao, Agendamento, AtribuicaoParceiro, Arquivo):
+        for modelo in (EtapaAcompanhamento, Consulta, Solicitacao, Agendamento, AtribuicaoParceiro, Arquivo):
             sessao.execute(delete(modelo).where(modelo.acompanhamento_id == acompanhamento.id))
         # A ficha atual pertence ao paciente e pode ser usada por outro tratamento.
         outro = sessao.scalar(select(Acompanhamento.id).where(

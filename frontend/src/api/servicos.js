@@ -27,6 +27,10 @@ export const obterResumoAcompanhamento = (id) => dados(api.get(`/follow-ups/${id
 export const criarAcompanhamento = (acompanhamento) => dados(api.post('/follow-ups', acompanhamento))
 export const editarAcompanhamento = (id, alteracoes) => dados(api.patch(`/follow-ups/${id}`, alteracoes))
 export const alterarPasso = (id, passo) => dados(api.patch(`/follow-ups/${id}/step`, { passo_atual: passo }))
+export const listarEtapas = (id) => dados(api.get(`/follow-ups/${id}/steps`))
+export const adicionarEtapa = (id, titulo) => dados(api.post(`/follow-ups/${id}/steps`, { titulo }))
+export const editarEtapa = (id, etapaId, alteracoes) => dados(api.patch(`/follow-ups/${id}/steps/${etapaId}`, alteracoes))
+export const excluirEtapa = (id, etapaId) => dados(api.delete(`/follow-ups/${id}/steps/${etapaId}`))
 export const alterarStatusAcompanhamento = (id, status) => dados(api.patch(`/follow-ups/${id}/status`, { status }))
 export const excluirAcompanhamento = (id) => api.delete(`/follow-ups/${id}`).then((resposta) => ({
   ...resposta.data,
@@ -51,6 +55,10 @@ export const removerParceiro = (acompanhamentoId, parceiroId) =>
 export const listarConsultas = (acompanhamentoId) => dados(api.get(`/follow-ups/${acompanhamentoId}/consultations`))
 export const registrarConsulta = (acompanhamentoId, consulta) =>
   dados(api.post(`/follow-ups/${acompanhamentoId}/consultations`, consulta))
+export const editarConsulta = (acompanhamentoId, consultaId, consulta) =>
+  dados(api.patch(`/follow-ups/${acompanhamentoId}/consultations/${consultaId}`, consulta))
+export const excluirConsulta = (acompanhamentoId, consultaId) =>
+  dados(api.delete(`/follow-ups/${acompanhamentoId}/consultations/${consultaId}`))
 
 // Solicitações
 export const listarSolicitacoes = (acompanhamentoId, parametros) => dados(api.get(`/follow-ups/${acompanhamentoId}/requests`, { params: parametros }))

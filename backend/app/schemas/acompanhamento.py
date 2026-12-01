@@ -38,3 +38,24 @@ class AcompanhamentoSaida(SchemaSaida):
     atualizado_em: DataHoraUTC
     medico: UsuarioResumo
     paciente: UsuarioResumo
+
+
+TituloEtapa = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+
+
+class EtapaEntrada(BaseModel):
+    titulo: TituloEtapa
+
+
+class EtapaEdicao(BaseModel):
+    titulo: TituloEtapa | None = None
+    atual: bool | None = None
+
+
+class EtapaSaida(SchemaSaida):
+    id: int
+    acompanhamento_id: int
+    titulo: str
+    ordem: int
+    concluida: bool
+    atual: bool

@@ -11,11 +11,20 @@ from app.core.deps import (
 )
 from app.db.sessao import obter_sessao
 from app.models.atribuicao import AtribuicaoParceiro
-from app.models.acompanhamento import Acompanhamento, StatusAcompanhamento
+from app.models.acompanhamento import Acompanhamento, EtapaAcompanhamento, PassoAcompanhamento, StatusAcompanhamento
 from app.models.usuario import TipoUsuario, Usuario
 from app.models.documento import Documento, StatusDocumento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao
-from app.schemas.acompanhamento import AcompanhamentoEdicao, AcompanhamentoEntrada, AcompanhamentoSaida, PassoEntrada, StatusEntrada
+from app.schemas.acompanhamento import (
+    AcompanhamentoEdicao,
+    AcompanhamentoEntrada,
+    AcompanhamentoSaida,
+    EtapaEdicao,
+    EtapaEntrada,
+    EtapaSaida,
+    PassoEntrada,
+    StatusEntrada,
+)
 from app.schemas.paginacao import Pagina, Paginacao, paginar
 from app.schemas.auth import MensagemSaida
 from app.services.exclusao_acompanhamento import excluir_dados_acompanhamento
@@ -154,3 +163,132 @@ def alterar_status(
     acompanhamento.status = dados.status
     sessao.commit()
     return acompanhamento
+
+
+_ETAPAS_PADRAO = (
+    (PassoAcompanhamento.consulta, "Consulta"),
+    (PassoAcompanhamento.exame, "Exame"),
+    (PassoAcompanhamento.retorno, "Retorno"),
+)
+_PASSOS_POR_TITULO = {"consulta": PassoAcompanhamento.consulta, "exame": PassoAcompanhamento.exame, "retorno": PassoAcompanhamento.retorno}
+
+
+def _listar_etapas_ordenadas(sessao: Session, acompanhamento_id: int) -> list[EtapaAcompanhamento]:
+    return list(
+        sessao.scalars(
+            select(EtapaAcompanhamento)
+            .where(EtapaAcompanhamento.acompanhamento_id == acompanhamento_id)
+            .order_by(EtapaAcompanhamento.ordem, EtapaAcompanhamento.id)
+        )
+    )
+
+
+def _garantir_etapas(sessao: Session, acompanhamento: Acompanhamento) -> list[EtapaAcompanhamento]:
+    etapas = _listar_etapas_ordenadas(sessao, acompanhamento.id)
+    if etapas:
+        return etapas
+    indice_atual = next(
+        (i for i, (chave, _) in enumerate(_ETAPAS_PADRAO) if chave == acompanhamento.passo_atual),
+        0,
+    )
+    for indice, (_, titulo) in enumerate(_ETAPAS_PADRAO, start=1):
+        sessao.add(
+            EtapaAcompanhamento(
+                acompanhamento_id=acompanhamento.id,
+                titulo=titulo,
+                ordem=indice,
+                concluida=(indice - 1) < indice_atual,
+                atual=(indice - 1) == indice_atual,
+            )
+        )
+    sessao.commit()
+    return _listar_etapas_ordenadas(sessao, acompanhamento.id)
+
+
+def _marcar_etapa_atual(etapas: list[EtapaAcompanhamento], alvo_id: int, acompanhamento: Acompanhamento) -> None:
+    indice_alvo = next(i for i, e in enumerate(etapas) if e.id == alvo_id)
+    for indice, etapa in enumerate(etapas):
+        etapa.ordem = indice + 1
+        etapa.concluida = indice < indice_alvo
+        etapa.atual = indice == indice_alvo
+    passo_equivalente = _PASSOS_POR_TITULO.get(etapas[indice_alvo].titulo.strip().lower())
+    if passo_equivalente is not None:
+        acompanhamento.passo_atual = passo_equivalente
+
+
+@router.get("/{acompanhamento_id}/steps", response_model=list[EtapaSaida])
+def listar_etapas(
+    acompanhamento: Acompanhamento = Depends(obter_acompanhamento_com_acesso_de_parceiro),
+    sessao: Session = Depends(obter_sessao),
+) -> list[EtapaAcompanhamento]:
+    """Lista as etapas do acompanhamento (criando as 3 padrão se ainda não houver)."""
+    return _garantir_etapas(sessao, acompanhamento)
+
+
+@router.post("/{acompanhamento_id}/steps", response_model=EtapaSaida, status_code=status.HTTP_201_CREATED)
+def adicionar_etapa(
+    dados: EtapaEntrada,
+    acompanhamento: Acompanhamento = Depends(obter_acompanhamento_do_medico),
+    sessao: Session = Depends(obter_sessao),
+) -> EtapaAcompanhamento:
+    """Adiciona uma nova etapa ao acompanhamento."""
+    garantir_acompanhamento_editavel(acompanhamento)
+    etapas = _garantir_etapas(sessao, acompanhamento)
+    nova = EtapaAcompanhamento(
+        acompanhamento_id=acompanhamento.id,
+        titulo=dados.titulo,
+        ordem=len(etapas) + 1,
+        concluida=False,
+        atual=False,
+    )
+    sessao.add(nova)
+    sessao.commit()
+    return nova
+
+
+@router.patch("/{acompanhamento_id}/steps/{etapa_id}", response_model=list[EtapaSaida])
+def editar_etapa(
+    etapa_id: int,
+    dados: EtapaEdicao,
+    acompanhamento: Acompanhamento = Depends(obter_acompanhamento_do_medico),
+    sessao: Session = Depends(obter_sessao),
+) -> list[EtapaAcompanhamento]:
+    """Edita o título de uma etapa e/ou define como etapa atual."""
+    garantir_acompanhamento_editavel(acompanhamento)
+    etapas = _garantir_etapas(sessao, acompanhamento)
+    etapa = next((e for e in etapas if e.id == etapa_id), None)
+    if etapa is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Etapa não encontrada.")
+    if dados.titulo is not None:
+        etapa.titulo = dados.titulo
+    if dados.atual:
+        _marcar_etapa_atual(etapas, etapa.id, acompanhamento)
+    sessao.commit()
+    return _listar_etapas_ordenadas(sessao, acompanhamento.id)
+
+
+@router.delete("/{acompanhamento_id}/steps/{etapa_id}", response_model=list[EtapaSaida])
+def excluir_etapa(
+    etapa_id: int,
+    acompanhamento: Acompanhamento = Depends(obter_acompanhamento_do_medico),
+    sessao: Session = Depends(obter_sessao),
+) -> list[EtapaAcompanhamento]:
+    """Exclui uma etapa do acompanhamento (mantendo pelo menos uma)."""
+    garantir_acompanhamento_editavel(acompanhamento)
+    etapas = _garantir_etapas(sessao, acompanhamento)
+    indice = next((i for i, e in enumerate(etapas) if e.id == etapa_id), None)
+    if indice is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Etapa não encontrada.")
+    if len(etapas) <= 1:
+        raise HTTPException(status.HTTP_409_CONFLICT, "O acompanhamento precisa ter pelo menos uma etapa.")
+
+    removida = etapas.pop(indice)
+    sessao.delete(removida)
+    if removida.atual and etapas:
+        proximo_indice = min(indice, len(etapas) - 1)
+        _marcar_etapa_atual(etapas, etapas[proximo_indice].id, acompanhamento)
+    else:
+        for i, etapa in enumerate(etapas, start=1):
+            etapa.ordem = i
+    sessao.commit()
+    return _listar_etapas_ordenadas(sessao, acompanhamento.id)
