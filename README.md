@@ -211,6 +211,8 @@ Build de produção: `npm run build` (gera `frontend/dist`).
   `/parceiros`, `/colaboradores`), com busca, abas de ativos e desativados, edição, reenviar
   acesso e desativar/reativar. A conta nova é criada no Painel, no formulário "Novo usuário".
 - **Acompanhamentos**: duas abas, Ativos e Inativos, com paginação e contagem por situação.
+  A busca filtra pelo nome do paciente ou pelo título do acompanhamento (doença/tratamento),
+  mantendo o termo ao alternar abas e voltando à primeira página ao trocar a busca.
   O médico pode abrir vários acompanhamentos para o mesmo paciente. Em cada item da lista ficam
   o lápis para editar título e descrição, Ativar/Inativar e a lixeira para excluir.
   Inativar preserva os dados e deixa o tratamento somente para consulta; ativar libera novos registros.
