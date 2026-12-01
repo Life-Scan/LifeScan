@@ -2,8 +2,8 @@ import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sun, Users } f
 import { Suspense } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
-import { useAuth } from '../context/AuthContext'
-import { useTema } from '../context/TemaContext'
+import { useAuth } from '../contexts/AuthContext'
+import { useTema } from '../contexts/TemaContext'
 import LogoBatimento from './LogoBatimento'
 import { Avatar } from './ui'
 

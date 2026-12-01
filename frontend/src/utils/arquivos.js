@@ -1,4 +1,4 @@
-import { obterArquivo } from '../api/servicos'
+import { obterArquivo } from '../services/data/arquivos'
 
 // Mesmas regras do backend (RNF01); o backend continua sendo quem decide
 export const EXTENSOES_PERMITIDAS = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'dcm', 'txt', 'docx']
