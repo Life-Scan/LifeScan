@@ -177,14 +177,13 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
             setEtapas(lista)
             atualizar()
           }}
-          aoFechar={() => setModalAberto(false)}
         />
       </Modal>
     </>
   )
 }
 
-function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar, aoFechar }) {
+function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar }) {
   const confirmar = useConfirmar()
   const [novaEtapa, setNovaEtapa] = useState('')
   const [editandoId, setEditandoId] = useState(null)
@@ -325,16 +324,6 @@ function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar, aoFechar }) 
           Adicionar etapa
         </button>
       </form>
-
-      <div className="mt-2 flex justify-center pt-2">
-        <button
-          type="button"
-          className={cn(ui.botaoSecundario, 'min-w-[180px] px-8 py-2.5 text-[0.96rem]')}
-          onClick={aoFechar}
-        >
-          Fechar
-        </button>
-      </div>
     </div>
   )
 }
