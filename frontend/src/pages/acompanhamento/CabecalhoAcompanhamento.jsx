@@ -169,7 +169,6 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
         icone={Settings2}
         titulo="Gerenciar etapas"
         descricao="Adicione, renomeie ou exclua etapas deste acompanhamento."
-        largura="grande"
       >
         <GerenciadorEtapas
           acompanhamentoId={acompanhamento.id}
@@ -249,11 +248,11 @@ function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar, aoFechar }) 
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-[680px] gap-5 py-2">
+    <div className={ui.formulario}>
       <Alerta tipo="erro">{erro}</Alerta>
-      <ul className={cn(ui.lista, 'gap-3')}>
+      <ul className={ui.lista}>
         {etapas.map((etapa, indice) => (
-          <li key={etapa.id} className={cn(ui.itemLista, 'px-5 py-4')}>
+          <li key={etapa.id} className={ui.itemLista}>
             {editandoId === etapa.id ? (
               <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => salvarEdicao(e, etapa.id)}>
                 <input
@@ -308,7 +307,7 @@ function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar, aoFechar }) 
         ))}
       </ul>
 
-      <form className="flex flex-wrap items-end gap-3 border-t border-borda pt-5" onSubmit={adicionar}>
+      <form className="flex flex-wrap items-end gap-2 border-t border-borda pt-3" onSubmit={adicionar}>
         <div className="min-w-[180px] flex-1">
           <label htmlFor="nova-etapa-titulo">Nova etapa</label>
           <input
