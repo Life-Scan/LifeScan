@@ -1,20 +1,13 @@
-import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import Layout from './components/Layout'
+import NaoEncontrada from './components/NaoEncontrada'
 import RotaProtegida from './components/RotaProtegida'
-import { RotasAcessoVisitante } from './components/TelaAcesso'
-import { useAuth } from './context/AuthContext'
-import DefinirSenha from './pages/DefinirSenha'
-import EsqueciSenha from './pages/EsqueciSenha'
-import Acompanhamento from './pages/acompanhamento/Acompanhamento'
-import Acompanhamentos from './pages/Acompanhamentos'
-import Login from './pages/Login'
-import NaoEncontrada from './pages/NaoEncontrada'
-import Painel from './pages/Painel'
-
-// Só o médico usa: fora do bundle inicial. O Suspense fica no Layout.
-const Usuarios = lazy(() => import('./pages/Usuarios'))
+import { useAuth } from './contexts/AuthContext'
+import { DefinirSenha, EsqueciSenha, Login, RotasAcessoVisitante } from '@/features/Acesso'
+import { Acompanhamento, Acompanhamentos } from '@/features/Acompanhamento'
+import { Usuarios } from '@/features/Contas'
+import { Painel } from '@/features/Painel'
 
 /** Login e "esqueci minha senha": quem já está logado vai direto para o painel. */
 function SomenteVisitante({ children }) {

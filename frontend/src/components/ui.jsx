@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import { textoDeDocx, urlDaPrimeiraPaginaDePdf } from '../utils/previaDocumentos'
-import { mensagemDeErro } from '../api/cliente'
-import { obterArquivo, verificarQualidade } from '../api/servicos'
+import { mensagemDeErro } from '../services/api/cliente'
+import { obterArquivo } from '../services/data/arquivos'
+import { verificarQualidade } from '../services/data/documentos'
 import {
   ACCEPT_ARQUIVOS,
   EXTENSOES_PERMITIDAS,
