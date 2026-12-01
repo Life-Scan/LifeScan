@@ -6,8 +6,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 from app.models.anamnese import Sexo
 from app.models.usuario import TipoUsuario
-from app.schemas.base import DataHoraUTC
-from app.schemas.usuario import UsuarioResumo
+from app.views.base import DataHoraUTC
+from app.views.usuario import UsuarioResumo
 
 
 def _validar_nascimento(valor: date | None) -> date | None:

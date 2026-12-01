@@ -6,8 +6,8 @@ from app.core.deps import garantir_acompanhamento_editavel, obter_acompanhamento
 from app.db.sessao import obter_sessao
 from app.models.consulta import Consulta, Prescricao
 from app.models.acompanhamento import Acompanhamento
-from app.schemas.consulta import ConsultaEntrada, ConsultaSaida
-from app.schemas.paginacao import Pagina, Paginacao, paginar
+from app.views.consulta import ConsultaEntrada, ConsultaSaida
+from app.views.paginacao import Pagina, Paginacao, paginar
 from sqlalchemy.orm import selectinload
 
 router = APIRouter(prefix="/follow-ups/{acompanhamento_id}/consultations", tags=["Consultas"])

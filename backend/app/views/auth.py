@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, EmailStr, StringConstraints, computed_field
 
 from app.models.usuario import TipoUsuario
-from app.schemas.base import DataHoraUTC, SchemaSaida
+from app.views.base import DataHoraUTC, SchemaSaida
 
 # O bcrypt só considera os primeiros 72 bytes da senha
 LIMITE_BYTES_SENHA = 72

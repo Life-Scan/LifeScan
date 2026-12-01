@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from app.core.config import obter_configuracoes
 from app.core.deps import obter_usuario_atual
 from app.models.usuario import Usuario
-from app.schemas.qualidade_imagem import QualidadeImagemSaida
+from app.views.qualidade_imagem import QualidadeImagemSaida
 from app.services.armazenamento import erro_arquivo_grande
 from app.services.qualidade_imagem import (
     ErroComponenteIndisponivel,

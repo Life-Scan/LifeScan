@@ -3,7 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.schemas.base import DataHoraUTC
+from app.views.base import DataHoraUTC
 
 
 class TipoEvento(str, enum.Enum):

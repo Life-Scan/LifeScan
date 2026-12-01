@@ -2,11 +2,11 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.agendamento import AgendamentoSaida
-from app.schemas.base import SchemaSaida
-from app.schemas.documento import DocumentoSaida
-from app.schemas.solicitacao import SolicitacaoSaida
-from app.schemas.usuario import UsuarioResumo
+from app.views.agendamento import AgendamentoSaida
+from app.views.base import SchemaSaida
+from app.views.documento import DocumentoSaida
+from app.views.solicitacao import SolicitacaoSaida
+from app.views.usuario import UsuarioResumo
 
 
 class AcompanhamentoResumo(SchemaSaida):

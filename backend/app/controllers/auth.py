@@ -8,7 +8,7 @@ from app.db.base import agora_utc
 from app.db.sessao import obter_sessao
 from app.models.consentimento import Consentimento
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.auth import (
+from app.views.auth import (
     ConsentimentoStatusSaida,
     DefinicaoSenhaEntrada,
     EsqueciSenhaEntrada,

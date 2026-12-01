@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import obter_usuario_atual
 from app.db.sessao import obter_sessao
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.painel import PainelColaborador, PainelMedico, PainelPaciente, PainelParceiro
+from app.views.painel import PainelColaborador, PainelMedico, PainelPaciente, PainelParceiro
 from app.services.painel import (
     montar_painel_colaborador,
     montar_painel_medico,

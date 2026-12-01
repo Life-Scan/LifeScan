@@ -4,9 +4,9 @@ from sqlalchemy.orm import Session
 from app.core.deps import obter_acompanhamento_com_acesso
 from app.db.sessao import obter_sessao
 from app.models.acompanhamento import Acompanhamento
-from app.schemas.linha_do_tempo import EventoLinhaDoTempo, TipoEvento
+from app.views.linha_do_tempo import EventoLinhaDoTempo, TipoEvento
 from app.services.linha_do_tempo import montar_linha_do_tempo
-from app.schemas.paginacao import Pagina, Paginacao
+from app.views.paginacao import Pagina, Paginacao
 
 router = APIRouter(tags=["Linha do tempo"])
 

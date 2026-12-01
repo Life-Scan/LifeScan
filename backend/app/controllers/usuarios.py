@@ -15,9 +15,9 @@ from app.models.anamnese import Anamnese
 from app.models.acompanhamento import Acompanhamento
 from app.models.solicitacao import Solicitacao
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.auth import MensagemSaida
-from app.schemas.usuario import ContaAtualizacao, ContaEntrada, ContaSaida
-from app.schemas.paginacao import Pagina, Paginacao, paginar
+from app.views.auth import MensagemSaida
+from app.views.usuario import ContaAtualizacao, ContaEntrada, ContaSaida
+from app.views.paginacao import Pagina, Paginacao, paginar
 from app.services.contas import enviar_acesso_da_conta
 from app.services.email import ErroEnvioEmail
 

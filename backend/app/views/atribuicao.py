@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from app.schemas.base import DataHoraUTC, SchemaSaida
+from app.views.base import DataHoraUTC, SchemaSaida
 
 
 class ParceiroResumo(SchemaSaida):

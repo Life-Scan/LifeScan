@@ -15,9 +15,9 @@ from app.models.acompanhamento import Acompanhamento, StatusAcompanhamento
 from app.models.usuario import TipoUsuario, Usuario
 from app.models.documento import Documento, StatusDocumento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao
-from app.schemas.acompanhamento import AcompanhamentoEdicao, AcompanhamentoEntrada, AcompanhamentoSaida, PassoEntrada, StatusEntrada
-from app.schemas.paginacao import Pagina, Paginacao, paginar
-from app.schemas.auth import MensagemSaida
+from app.views.acompanhamento import AcompanhamentoEdicao, AcompanhamentoEntrada, AcompanhamentoSaida, PassoEntrada, StatusEntrada
+from app.views.paginacao import Pagina, Paginacao, paginar
+from app.views.auth import MensagemSaida
 from app.services.exclusao_acompanhamento import excluir_dados_acompanhamento
 
 router = APIRouter(prefix="/follow-ups", tags=["Acompanhamentos"])
