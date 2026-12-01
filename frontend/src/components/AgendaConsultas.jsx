@@ -12,7 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 
 import { mensagemDeErro } from '../api/cliente'
 import { CampoDataHora } from './CamposMascarados'
@@ -135,7 +135,7 @@ const ABAS = [
  * os dois agendam, remarcam, cancelam e registram as consultas.
  */
 export default function AgendaConsultas() {
-  const { ehMedico } = useAuth()
+  const { ehMedico, usuario } = useAuth()
   const [modo, setModo] = useState('calendario')
   const [aba, setAba] = useState('proximas')
   const [pagina, setPagina] = useState(1)
@@ -148,13 +148,14 @@ export default function AgendaConsultas() {
     return new Date(ano, mes - 1, dia)
   }, [chaveHoje])
   const [mesReferencia, setMesReferencia] = useState(() => ({ ano: hoje.getFullYear(), mes: hoje.getMonth() }))
+  const chaveModalInicial = ehMedico && usuario?.id ? `lifescan-agenda-hoje-vista:${usuario.id}` : null
+  const abrirInicial = Boolean(chaveModalInicial && !window.sessionStorage.getItem(chaveModalInicial))
   // O dia fica guardado depois de fechar, para a janela sair animada com o mesmo conteúdo
-  const [diaModal, setDiaModal] = useState(null)
-  const [modalAberto, setModalAberto] = useState(false)
+  const [diaModal, setDiaModal] = useState(() => (abrirInicial ? hoje : null))
+  const [modalAberto, setModalAberto] = useState(abrirInicial)
   // Muda a cada abertura: a janela volta para a grade do dia, sem consulta selecionada
-  const [aberturasModal, setAberturasModal] = useState(0)
+  const [aberturasModal, setAberturasModal] = useState(() => (abrirInicial ? 1 : 0))
   const [dataPredefinida, setDataPredefinida] = useState(null)
-  const modalInicialAberto = useRef(false)
 
   const diasGrade = useMemo(() => gerarGradeMes(mesReferencia.ano, mesReferencia.mes), [mesReferencia])
   // Índice do dia sob o mouse na grade (null = cursor fora dela); alimenta a luz verde das células
@@ -191,15 +192,12 @@ export default function AgendaConsultas() {
     [aba, pagina],
   )
 
-  // Quando o médico acessa o painel pela primeira vez, abre automaticamente o modal com os compromissos de hoje
+  // Marca no sessionStorage para o modal automático de hoje abrir apenas uma vez por sessão
   useEffect(() => {
-    if (ehMedico && !modalInicialAberto.current && dadosCalendario !== null) {
-      modalInicialAberto.current = true
-      setDiaModal(hoje)
-      setModalAberto(true)
-      setAberturasModal((n) => n + 1)
+    if (abrirInicial && chaveModalInicial) {
+      window.sessionStorage.setItem(chaveModalInicial, '1')
     }
-  }, [ehMedico, dadosCalendario, hoje])
+  }, [abrirInicial, chaveModalInicial])
 
   const agendamentosPorDia = useMemo(() => {
     const mapa = new Map()
