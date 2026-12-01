@@ -19,9 +19,7 @@ export default function FormularioNovoAcompanhamento({ aoCriar, aoCancelar }) {
 
   useEffect(() => {
     listarContas('paciente')
-      // Cada paciente tem um único acompanhamento: só aparecem contas ativas ainda sem acompanhamento.
-      // Não importa se o paciente já acessou o sistema.
-      .then((contas) => setDisponiveis(contas.filter((conta) => conta.ativo && !conta.acompanhamento_id)))
+      .then((contas) => setDisponiveis(contas.filter((conta) => conta.ativo)))
       .catch((erroLista) => {
         setErro(mensagemDeErro(erroLista))
         setDisponiveis([])
@@ -63,7 +61,7 @@ export default function FormularioNovoAcompanhamento({ aoCriar, aoCancelar }) {
           </Link>
         }
       >
-        Todos os seus pacientes já têm acompanhamento, ou você ainda não cadastrou nenhum.
+        Nenhum paciente ativo disponível. Cadastre um paciente ou reative uma conta existente.
       </EstadoVazio>
     )
   }

@@ -22,6 +22,7 @@ import {
   alterarStatusAgendamento,
   listarAgendamentos,
   listarPacientesAgendaveis,
+  listarAcompanhamentosAgendaveis,
   obterPagina,
   remarcarConsulta,
 } from '../api/servicos'
@@ -532,6 +533,10 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
   const [pacientes, setPacientes] = useState(null)
   const [erroPacientes, setErroPacientes] = useState('')
   const [pacienteId, setPacienteId] = useState('')
+  const [tratamentos, setTratamentos] = useState({ pacienteId: '', itens: [] })
+  const [escolhaTratamento, setEscolhaTratamento] = useState({ pacienteId: '', id: '' })
+  const acompanhamentos = tratamentos.pacienteId === pacienteId ? tratamentos.itens : []
+  const acompanhamentoId = escolhaTratamento.pacienteId === pacienteId ? escolhaTratamento.id : ''
   const [dataHora, setDataHora] = useState('')
   const [observacao, setObservacao] = useState('')
   const [erro, setErro] = useState('')
@@ -584,6 +589,17 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busca])
 
+  useEffect(() => {
+    if (!pacienteId) return undefined
+    let ativo = true
+    listarAcompanhamentosAgendaveis(pacienteId).then((itens) => {
+      if (!ativo) return
+      setTratamentos({ pacienteId, itens })
+      setEscolhaTratamento({ pacienteId, id: itens.length === 1 ? String(itens[0].id) : '' })
+    }).catch((falha) => ativo && setErro(mensagemDeErro(falha)))
+    return () => { ativo = false }
+  }, [pacienteId])
+
   async function aoEnviar(evento) {
     evento.preventDefault()
     setErro('')
@@ -592,6 +608,7 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
     try {
       const agendamento = await agendarConsulta({
         paciente_id: Number(pacienteId),
+        acompanhamento_id: Number(acompanhamentoId),
         data_hora: campoDataHoraParaIso(dataHora),
         observacao: observacao.trim() || null,
       })
@@ -658,6 +675,13 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
             </div>
           </div>
         </div>
+        {pacienteId && <div>
+          <label htmlFor="agenda-acompanhamento">Acompanhamento</label>
+          <select id="agenda-acompanhamento" value={acompanhamentoId} onChange={(evento) => setEscolhaTratamento({ pacienteId, id: evento.target.value })} required>
+            <option value="">{tratamentos.pacienteId === pacienteId ? 'Selecione o tratamento' : 'Carregando acompanhamentos…'}</option>
+            {acompanhamentos.map((item) => <option key={item.id} value={item.id}>{item.titulo}</option>)}
+          </select>
+        </div>}
         <div>
           <label htmlFor="agenda-observacao">Observação (opcional)</label>
           <input
@@ -677,7 +701,7 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
         <Alerta tipo="erro">{erroPacientes || erro}</Alerta>
         <Alerta tipo="sucesso">{sucesso}</Alerta>
         <div className={ui.acoes}>
-          <button type="submit" className={ui.botao} disabled={enviando || !pacienteId}>
+          <button type="submit" className={ui.botao} disabled={enviando || !pacienteId || !acompanhamentoId}>
             <CalendarPlus size={16} aria-hidden="true" />
             {enviando ? 'Agendando…' : 'Agendar consulta'}
           </button>

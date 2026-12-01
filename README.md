@@ -210,17 +210,36 @@ Build de produção: `npm run build` (gera `frontend/dist`).
 - **Pacientes, parceiros e colaboradores** (médico): uma tela para cada tipo (`/pacientes`,
   `/parceiros`, `/colaboradores`), com busca, abas de ativos e desativados, edição, reenviar
   acesso e desativar/reativar. A conta nova é criada no Painel, no formulário "Novo usuário".
-- **Acompanhamentos**: lista (médico), o acompanhamento do paciente, ou os pacientes atribuídos (parceiro);
-  abertura de novo acompanhamento (médico).
-- **Página do acompanhamento**: passo atual (o médico altera clicando), encerrar/reabrir, e abas de
+- **Acompanhamentos**: duas abas, Ativos e Inativos, com paginação e contagem por situação.
+  O médico pode abrir vários acompanhamentos para o mesmo paciente. Em cada item da lista ficam
+  o lápis para editar título e descrição, Ativar/Inativar e a lixeira para excluir.
+  Inativar preserva os dados e deixa o tratamento somente para consulta; ativar libera novos registros.
+  As ações de gestão ficam na lista, e não no cabeçalho do detalhe.
+- **Página do acompanhamento**: passo atual (o médico altera clicando), indicação Ativo/Inativo, e abas de
   linha do tempo (com filtros), anamnese do paciente, consultas e prescrições, solicitações (para o
   paciente ou para um parceiro), documentos por categoria (envio, revisão, visualizar/baixar) e
   parceiros atribuídos.
+- **Excluir acompanhamento**: o médico responsável pode excluir um acompanhamento ativo ou
+  inativo pela lixeira na lista. A confirmação de perigo identifica o paciente e avisa que
+  documentos e arquivos, consultas e prescrições, solicitações, agendamentos, vínculos com parceiros
+  serão apagados definitivamente. A anamnese é uma ficha compartilhada do paciente: só é apagada
+  ao excluir o último acompanhamento, para não prejudicar outros tratamentos.
+  As contas, os consentimentos e a trilha pseudônima
+  de auditoria permanecem; outros acompanhamentos não são afetados. Depois da exclusão, o paciente
+  pode receber um novo acompanhamento.
+  Execute `alembic upgrade head` no backend antes de usar a funcionalidade. Os arquivos são
+  removidos do disco somente após a transação do banco ser confirmada. Se houver falha de disco,
+  a API retorna 202 e a interface informa a pendência; o administrador pode repetir a limpeza
+  com `python -m scripts.limpar_arquivos_excluidos` na pasta `backend`. A fila é persistente,
+  sem dados clínicos, para que uma falha ou reinicialização não perca os nomes dos arquivos.
 - **Visão do parceiro**: só a anamnese do paciente, as solicitações destinadas a ele e os próprios envios.
 - **Colaboradores** (médico): lista, busca, edição, reenviar acesso e desativar/reativar.
 - **Agenda de consultas** (no painel do médico, abaixo do cadastro de usuários, e no painel do colaborador):
   agendar consulta para um paciente que já passou pela primeira consulta, remarcar, cancelar e, depois do
   horário, marcar como realizada ou falta. Abas: próximas, a registrar, realizadas, faltas e canceladas.
+  Ao agendar, selecione também o acompanhamento; só aparecem tratamentos ativos com uma consulta
+  registrada. Se houver uma única opção, ela já vem selecionada. Na API, `acompanhamento_id` é
+  obrigatório quando houver mais de uma opção elegível para o paciente.
 - **Visão do colaborador**: só o painel, com a agenda de consultas.
 - **Visão do paciente**: o painel mostra também as próximas consultas agendadas.
 

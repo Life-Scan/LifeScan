@@ -54,5 +54,5 @@ class ContaSaida(SchemaSaida):
     primeiro_acesso_pendente: bool
     ultimo_login_em: DataHoraUTC | None
     criado_em: DataHoraUTC
-    # Acompanhamento do paciente, se já foi aberto (sempre nulo para os outros tipos)
+    # ID do acompanhamento mais recente, mantido por compatibilidade; não limita a quantidade.
     acompanhamento_id: int | None = None

@@ -25,8 +25,13 @@ export const listarAcompanhamentos = () => dados(api.get('/follow-ups'))
 export const obterAcompanhamento = (id) => dados(api.get(`/follow-ups/${id}`))
 export const obterResumoAcompanhamento = (id) => dados(api.get(`/follow-ups/${id}/summary`))
 export const criarAcompanhamento = (acompanhamento) => dados(api.post('/follow-ups', acompanhamento))
+export const editarAcompanhamento = (id, alteracoes) => dados(api.patch(`/follow-ups/${id}`, alteracoes))
 export const alterarPasso = (id, passo) => dados(api.patch(`/follow-ups/${id}/step`, { passo_atual: passo }))
 export const alterarStatusAcompanhamento = (id, status) => dados(api.patch(`/follow-ups/${id}/status`, { status }))
+export const excluirAcompanhamento = (id) => api.delete(`/follow-ups/${id}`).then((resposta) => ({
+  ...resposta.data,
+  limpezaPendente: resposta.status === 202,
+}))
 
 // Ficha do paciente e parceiros da acompanhamento
 export const obterAnamnese = (acompanhamentoId) => dados(api.get(`/follow-ups/${acompanhamentoId}/anamnesis`))
@@ -83,6 +88,7 @@ export const excluirDocumento = (id) => dados(api.delete(`/documents/${id}`))
 // Agenda de consultas (médico e colaboradores; o paciente só lista as próprias)
 export const listarAgendamentos = (parametros) => dados(api.get('/appointments', { params: parametros }))
 export const listarPacientesAgendaveis = (parametros) => dados(api.get('/appointments/patients', { params: parametros }))
+export const listarAcompanhamentosAgendaveis = (pacienteId) => dados(api.get(`/appointments/patients/${pacienteId}/follow-ups`))
 export const agendarConsulta = (agendamento) => dados(api.post('/appointments', agendamento))
 export const remarcarConsulta = (id, alteracoes) => dados(api.patch(`/appointments/${id}`, alteracoes))
 export const alterarStatusAgendamento = (id, status) => dados(api.patch(`/appointments/${id}/status`, { status }))
