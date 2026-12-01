@@ -8,6 +8,7 @@ e reler pelo id do paciente.
 from typing import Any
 
 from sqlalchemy import Text
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.types import TypeDecorator
 from cryptography.fernet import Fernet
 
@@ -33,3 +34,12 @@ class TextoCriptografado(TypeDecorator):
         if valor is None:
             return None
         return _fernet().decrypt(valor.encode("utf-8")).decode("utf-8")
+
+
+class TextoCriptografadoLongo(TextoCriptografado):
+    """Como ``TextoCriptografado``, mas com MEDIUMTEXT no MySQL (até 16 MB).
+
+    Usado no cache de extração dos documentos, que pode passar dos 64 KB do TEXT.
+    """
+
+    impl = Text().with_variant(MEDIUMTEXT(), "mysql")

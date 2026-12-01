@@ -18,6 +18,19 @@ imagem e responde com uma das 5 classes do contrato:
 
 O aviso é **orientativo** — não bloqueia o envio.
 
+## Extração de texto (OCR)
+
+O componente também lê o conteúdo dos documentos enviados. A extração roda no backend, com
+RapidOCR + ONNX Runtime (modelos PP-OCRv6 small em português), sem serviço externo:
+
+- **TXT, DOCX e PDF digital:** texto nativo;
+- **imagens (PNG, JPG, WEBP) e PDF escaneado:** OCR local;
+- **DICOM:** sem extração nesta versão.
+
+A rota `GET /documents/{id}/text` devolve o texto sob demanda, sem gravar no banco. Formatos, limites
+e limitações estão em [`docs/ia-legibilidade.md`](../docs/ia-legibilidade.md#8-extração-de-texto-dos-documentos-ocr);
+as dependências ficam em `backend/requirements.txt`.
+
 ## Como funciona
 
 Para cada foto o OpenCV calcula seis indicadores (com a mesma fórmula do backend):
@@ -33,6 +46,8 @@ Para cada foto o OpenCV calcula seis indicadores (com a mesma fórmula do backen
 
 As regras de decisão comparam esses valores com **6 limiares calibrados** por
 busca coordenada no conjunto de treino, maximizando o F1 macro das 5 classes.
+Cada limiar é testado em todos os pontos médios entre valores vizinhos do
+indicador, o que cobre todas as partições possíveis do conjunto de treino.
 A confiança de cada resposta vem da distância entre o indicador e o limiar.
 
 O resultado da calibração fica em `models/limiares.json` (`"versao": "2.0"`) —
@@ -45,7 +60,10 @@ O resultado da calibração fica em `models/limiares.json` (`"versao": "2.0"`) �
 - **Como são gerados:** `scripts/gerar_dataset.py` desenha páginas de
   documento sintéticas (texto simulado, tabela, margem) e aplica degradações
   controladas com semente fixa (`SEMENTE = 42`).
-- **Divisão:** 70% treino (calibração) e 30% teste, estratificadas por classe.
+- **Divisão:** 70% treino (calibração, 28 por classe) e 30% teste (12 por classe),
+  estratificadas por classe.
+- **Tamanho:** 200 imagens, 40 por classe (`boa`, `torta`, `borrada`,
+  `iluminacao`, `baixa_resolucao`).
 - **Licença:** geradas pelo projeto; uso livre dentro do PI.
 - **Fotos reais:** a equipe pode adicionar fotos próprias de documentos
   genéricos (sem rostos e sem dados pessoais) para enriquecer o conjunto;
@@ -86,36 +104,43 @@ O script `calibrar.py` imprime no terminal:
 Os números obtidos na última execução ficam registrados em
 `models/limiares.json` (campo `metricas`).
 
-### Resultados obtidos (execução de 27/11/2026 — modelo 2.0)
+### Resultados obtidos (execução de 28/11/2026 — modelo 2.0, 5 classes)
 
 | Métrica | Componente | Baseline ("sempre boa") |
 |---|---|---|
-| Acurácia (teste, 36 fotos) | **100,0%** | 33,3% |
-| F1 macro (5 classes) | **0,600** | 0,100 |
+| Acurácia (teste, 60 fotos) | **91,7%** | 20,0% |
+| F1 macro (5 classes) | **0,913** | 0,067 |
 | F1 `boa` | 1,00 | — |
-| F1 `torta` | 0,00 *(sem amostras no dataset atual)* | — |
-| F1 `borrada` | 1,00 | — |
+| F1 `torta` | 1,00 | — |
+| F1 `borrada` | 0,83 | — |
 | F1 `iluminação` | 1,00 | — |
-| F1 `baixa_resolucao` | 0,00 *(sem amostras no dataset atual)* | — |
+| F1 `baixa_resolucao` | 0,74 | — |
 
-Limiares calibrados: `nitidez_minima = 96,02`, `brilho_minimo = 132,08`,
-`brilho_maximo = 231,64`, `resolucao_minima_px = 600`,
+Limiares calibrados: `nitidez_minima = 310,48`, `brilho_minimo = 132,08`,
+`brilho_maximo = 236,84`, `resolucao_minima_px = 600`,
 `altura_texto_relativa_minima = 0,0040`, `angulo_maximo = 8,00`.
 
-**Interpretação:** nas 3 classes atualmente presentes no dataset (`boa`,
-`borrada` e `iluminação`), o componente acertou 36 de 36 fotos no teste
-(100,0% de acurácia, F1 = 1,00 em todas elas), sem classificar nenhuma foto boa
-como `baixa_resolucao`. O F1 macro sobre as 5 classes ficou em **0,600**
-(+0,500 sobre o baseline) porque `torta` e `baixa_resolucao` ainda não possuem
-amostras no `rotulos.csv` atual — após o merge do dataset ampliado na
-`develop`, basta rodar `calibrar.py` novamente para atualizar a calibração
-final com as 5 classes.
+**Interpretação:** 55 das 60 fotos de teste receberam a classe certa. Os 5 erros
+são todos do mesmo tipo: fotos de **documento distante** rotuladas
+`baixa_resolucao` que o componente chama de `borrada`. Nessas fotos a tabela da
+página funde as faixas de texto numa só, a altura relativa sai `1,0` e a nitidez
+cai, então a regra de foco age antes. Como `borrada` também é uma classe
+ilegível, **nenhuma foto ilegível foi classificada como legível**: na decisão
+binária legível/não legível (`boa` ou `torta`), o componente acertou 60 de 60.
+
+A acurácia por classe mostra o efeito: `boa`, `torta` e `iluminação` fecham em
+F1 = 1,00; `baixa_resolucao` fica em 0,74 (recall 0,58) e `borrada` em 0,83
+(precisão 0,71), exatamente por causa dessa confusão.
 
 ## Limitações
 
 - Fotos de tela (prints) podem parecer nítidas mesmo com baixa qualidade real.
+- Documento muito distante: a tabela da página funde as faixas de texto, a
+  altura relativa chega a `1,0` e a foto cai em `borrada` em vez de
+  `baixa_resolucao`. O aviso continua correto (a foto é ilegível), mas o motivo
+  exibido é o errado.
 - Papel sem textura e documentos muito claros reduzem a confiança.
-- O componente avalia a **qualidade da captura**, não o conteúdo do documento
-  (leitura do conteúdo seria OCR — evolução futura).
+- O componente avalia a **qualidade da captura** e extrai o **texto** do documento;
+  ele não valida se o conteúdo é o documento certo nem interpreta valores clínicos.
 - A calibração atual usa dados sintéticos; com fotos reais da equipe os
   limiares devem ser recalibrados (mesmo comando).

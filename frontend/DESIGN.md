@@ -152,8 +152,9 @@ Google Calendar e os horários livres clicáveis do Calendly/Cal.com. O padrão 
 ui-patterns.com é [Event Calendar](https://ui-patterns.com/patterns/EventCalendar) (itens de um período
 pelo horário de início).
 
-- **Cabeçalho:** "Agenda do dia", a data por extenso, a etiqueta "Hoje" e o resumo ("2 consultas · 1
-  cancelada · dia encerrado", em `aria-live`). Também tem anterior, "Hoje" e próximo, e o fechar.
+- **Faixa do topo** (item 8): "Agenda do dia", a data por extenso, a etiqueta "Hoje" e o resumo
+  ("2 consultas · 1 cancelada · dia encerrado"); data e resumo em `aria-live`. Também tem anterior, "Hoje"
+  e próximo, e o fechar.
   - **Dia fora do mês carregado:** o calendário vai para o mês do dia, e a janela mostra o esqueleto
     enquanto ele carrega.
 - **Grade:** linhas de 30 minutos, das 7h às 20h, esticando para caber consultas fora disso. Cada linha
@@ -181,7 +182,7 @@ pelo horário de início).
   (estado vazio) e dia futuro vazio (legenda + "Escolha um horário livre").
 - **Acessibilidade:** ao abrir, o foco vai para o título. Esc e clique fora fecham, e ao fechar o foco
   volta para quem abriu. Blocos e horários livres são botões com `aria-label` completo.
-- **Responsivo:** no celular, a coluna das horas estreita, os botões do cabeçalho descem para uma linha
+- **Responsivo:** no celular, a coluna das horas estreita, os botões de trocar de dia descem para uma linha
   própria e os do rodapé ocupam a largura.
 
 ### 7. Acabamento
@@ -209,7 +210,8 @@ pelo horário de início).
     encontrada e nas contas ativas vazias (os três levam ao Painel).
   - **Filtro ou busca:** o vazio diz isso ("Nenhum documento nesta categoria", "Nenhum resultado para…")
     e como sair dele.
-- **Feedback:** o `<Alerta>` entra com `animate-entrar` (fade + `4px`) quando a mensagem aparece.
+- **Feedback:** o `<Alerta>` abre a própria altura com fade (`animate-abrir`, `240ms`) quando a mensagem
+  aparece: o que vem depois desce aos poucos, em vez de pular.
 - **Transições:** `150ms` para hover e cor; `200ms` com `ease-out` para troca de aba e
   entrada de conteúdo (opacidade + `4px` de deslocamento). Tudo respeita
   `prefers-reduced-motion`.
@@ -217,17 +219,65 @@ pelo horário de início).
 #### Movimento (implantado)
 
 - **Tokens** (`index.css`): `--duracao-rapida` (`150ms`), `--duracao-media` (`200ms`) e
-  `--curva-saida` (`cubic-bezier(0.23, 1, 0.32, 1)`, saída forte). No Tailwind: `ease-saida` para
+  `--curva-saida` (`cubic-bezier(0.23, 1, 0.32, 1)`, saída forte). As janelas têm os próprios:
+  `--duracao-janela`, `--duracao-janela-sai` e `--curva-janela` (item 8). No Tailwind: `ease-saida` para
   transições e `animate-entrar` para conteúdo que entra (opacidade `0` → `1` e `translateY(4px)` → `0`,
   `200ms`, `fill-mode: backwards`, então não sobra `transform` depois).
 - **Onde entra:** a página a cada troca de rota (`key={pathname}` no `Layout`; `?aba=` não conta), o
-  conteúdo da aba do acompanhamento (troca de aba, filtro e página), a lista da agenda (aba e página) e a
-  grade do calendário ao trocar de mês. O polling de 30s não repete a entrada: ele não zera os dados.
+  conteúdo da aba do acompanhamento (troca de aba, filtro e página), a lista da agenda e a de contas (aba,
+  busca e página), calendário e lista ao alternar, a grade e o título ao trocar de mês, e o que substitui um
+  esqueleto (resumos, página do acompanhamento, listas). O polling de 30s não repete a entrada: ele não zera
+  os dados.
+- **Com direção** (`animate-entrar-lado` + `[--entrada-x:±24px]`, `260ms`): na agenda do dia, o próximo dia e
+  o detalhe da consulta entram pela direita; o dia anterior e a volta, pela esquerda.
+- **Listas que mudam** (`<ListaSuave>` no lugar do `<ul>`): ao atualizar, o item novo entra com fade, o que
+  saiu some no lugar (`180ms`) e os demais deslizam até a nova posição (`260ms`). Precisa de `key` estável.
+- **Altura das janelas** (`useAlturaSuave`, `280ms`): outro dia, campo novo ou esqueleto que vira formulário
+  mudam a altura aos poucos. Diferenças menores que `20px` são diretas.
+- **Levar a outro ponto da tela** ("Agendar neste dia"): foco com `preventScroll`, rolagem suave
+  (`scrollIntoView`, pelo `scroll-behavior` do `html`) e `.destaque-chegada`, um anel que acende e apaga no
+  destino (`1,6s`, só opacidade). Nunca só um `focus()` em algo distante.
+- **Trocar o conteúdo de uma área** (`trocarConteudo`, na `<Paginacao>` e nas abas do acompanhamento): ela
+  segura a altura até o conteúdo novo chegar e a tela rola até o começo dela, sem salto.
+- **Recolher** (lista de contas): `grid-template-rows` de `1fr` a `0fr` com fade (`260ms`), seta que gira e
+  `inert` enquanto recolhida.
+- **Tema claro/escuro:** a tela inteira passa de um ao outro com fade (View Transition, `260ms`); sem suporte
+  ou com movimento reduzido, troca na hora. **Menu:** entra pela esquerda (`320ms`) ao abrir o sistema.
+- **Cor de estado** (abas, filtros, opções, etapas do passo): `150ms` a `200ms`, nunca instantânea.
 - **Clique e hover:** botões (`ui.botao*`) encolhem para `0.97` enquanto pressionados (`150ms`). Cartões
   clicáveis sobem `1px` no hover: resumos do Painel, células do calendário e opções de cadastro (estas
   também ganham `--sombra-hover`). No Tailwind 4, `hover:` só vale em aparelho com mouse.
 - **Só `transform`/`translate`/`scale` e `opacity`.** Com `prefers-reduced-motion`, a regra global zera
-  as durações.
+  as durações (nas janelas, sobra o fade; o `.destaque-chegada` continua). O que é feito por JavaScript
+  consulta `movimentoReduzido()`. Exceções: a linha de batimento (logo e janelas), por `stroke-dashoffset`, e
+  o que abre ou fecha espaço (`<Alerta>`, recolher, altura da janela), que não tem equivalente em `transform`.
+- **Sem animação de propósito:** navegação do menu além da entrada da página, digitação, números e
+  contadores, campos `<select>` e tudo que o polling atualiza sem mudar de lugar.
+
+### 8. Janelas
+
+Toda janela (`Modal`, `ModalAgendaDia` e `Confirmacao`) diz o que é numa faixa no topo, o
+`<CabecalhoModal>`.
+
+- **Faixa:** verde-escura com a luz no canto, como a faixa das páginas. Traz ícone (`size-10`, cartão
+  translúcido), título em branco e, embaixo, o `detalhe` (descrição, data). A linha de batimento corre
+  abaixo do texto, a cerca de `20px` do corpo branco, e se apaga nas pontas (decorativa, `aria-hidden`).
+- **Vermelha** (`--cor-faixa-perigo`) só nas confirmações com `perigo` (excluir, cancelar, remover,
+  encerrar, desativar, revogar), com ícone de alerta e contorno vermelho. As outras confirmações são
+  verdes, com ícone de pergunta.
+- **Contorno:** `2px` em `--cor-janela-borda`, com `--sombra-janela`.
+- **Título:** a ação ou o nome da janela ("Registrar consulta", "Agenda do dia"); na confirmação, a
+  pergunta. O nome da pessoa ou do documento vai na descrição.
+- **Ícone:** o mesmo da área quando existir (`Stethoscope` em consulta, `Route` em acompanhamento).
+- **Entrada** (`--duracao-janela`, `420ms`): a janela sobe `32px` e cresce de `0.94`. A `--curva-janela`
+  (`cubic-bezier(0.32, 0.72, 0, 1)`, de gaveta) distribui o movimento; a `--curva-saida` gasta quase tudo
+  nos primeiros quadros e, numa peça grande, parece um salto. O fade é mais curto (`240ms`), para a janela
+  já estar visível enquanto sobe. O conteúdo sobe `14px` logo atrás da faixa (`90ms`; o rodapé, `140ms`),
+  o ícone surge e a linha de batimento se desenha uma vez (`1s`).
+- **Saída** (`--duracao-janela-sai`, `260ms`): desce `24px` e encolhe até `0.97` enquanto some, pelo mesmo
+  caminho da entrada e mais rápida.
+- Nada disso segura a janela: ela já aceita clique e teclado, e a página volta a responder assim que ela
+  começa a sair. Com movimento reduzido, só o fade.
 
 ### Implantação
 
@@ -240,6 +290,7 @@ pelo horário de início).
 | 5. Cor por tipo de informação | Implantado (resumos, itens de lista, título dos cartões e linha do tempo) |
 | 6. Agenda visual | Implantado (janela "Agenda do dia" com grade, navegação e detalhe) |
 | 7. Acabamento | Implantado (movimento, esqueleto, estados vazios e entrada do alerta) |
+| 8. Janelas | Implantado (faixa com ícone e título, contorno e animação em todas) |
 
 Ordem sugerida: 1 a 4 primeiro (mudam o sistema inteiro quase só com `index.css` e
 `Layout`), depois 5 a 7, tela por tela.
@@ -301,6 +352,8 @@ variáveis. Se faltar uma, crie a variável em `index.css` primeiro.
 | `--cor-primaria-suave` | `#f4fbf9` | Dia com compromissos no calendário |
 | `--cor-primaria-borda` | `#b7dfd7` | Borda do dia com compromissos |
 | `--cor-primaria-anel` | `rgb(15 118 110 / 12%)` | Anel do dia de hoje no calendário |
+| `--cor-janela-borda` / `-perigo` | `--cor-primaria` / `--cor-perigo` | Contorno das janelas |
+| `--cor-faixa-perigo` / `-luz` | `#7f1a12` / `#c2382b` | Faixa vermelha das confirmações destrutivas e a luz dela |
 
 Cores de estado: cada uma tem o tom forte (texto e ícone) e o `-clara` (fundo).
 
@@ -362,7 +415,8 @@ Em `rem`. Use os passos que já existem, sem valores soltos:
 | `999px` | — | Pílulas: etiquetas, filtros, contadores |
 | `--sombra` | sutil, com o tom do verde | Cartões e resumos |
 | `--sombra-hover` | média | Hover de cartão clicável (sobe `1px`); cartão estático não se move |
-| `--sombra-elevada` | forte | Só para o que flutua (diálogos) |
+| `--sombra-elevada` | forte | O que flutua sobre o conteúdo (gaveta do Painel) |
+| `--sombra-janela` | a mais forte | Só as janelas (diálogos) |
 
 ## Layout
 
@@ -414,8 +468,11 @@ Tailwind, usadas como `className={ui.cartao}`). Não recrie essas peças em mód
 | `<IconeTipo tipo>` | `consulta`, `solicitacao`, `documento`; ícone lucide (`size={16}`) como filho | Ao lado do título do cartão, com `ui.tituloComIcone` no `h2` |
 | `<ErroCarregamento erro>` | | Falha do polling, com a mensagem do backend |
 | `<CampoArquivo>` / `<Anexo>` | | Upload com validação (RNF01) e anexo com miniatura |
+| `<Modal icone titulo>` | `descricao`, `largura` (`media`, `grande`) | Formulário de criar ou editar (`components/Modal.jsx`). `icone` (lucide) e `titulo` são obrigatórios |
+| `<CabecalhoModal>` | `icone`, `titulo`, `detalhe`, `perigo`, `aoFechar` | Faixa do topo; só para uma janela nova que não caiba no `Modal` |
 | `useConfirmar()` | `await confirmar({ titulo, mensagem, rotuloConfirmar, perigo })` | **Nunca** use `window.confirm` |
-| `<Paginacao>` | | Listas paginadas no servidor (20 por página) |
+| `<Paginacao>` | | Listas paginadas no servidor (20 por página). Fica no mesmo elemento que a lista, depois dela |
+| `<ListaSuave className>` | `ui.lista` | `<ul>` cujos itens entram, saem e mudam de lugar animados |
 | `<Faixa como>` | `section` (padrão) ou `header` | Faixa escura do topo; só no Painel e no acompanhamento, como primeiro elemento |
 | Sobretítulo | `estilos.sobretitulo` / `sobretituloLink` / `sobretituloFaixa` / `sobretituloFaixaLink` | Área acima do `h1` |
 | Botão na faixa | `cn(estilos.botaoFaixa, estilos.botaoPequeno)` | Contorno claro, sem fundo |
@@ -466,9 +523,9 @@ alguém → `alerta`; problema → `perigo`; futuro/informativo → `info`; ence
 - Diálogos usam `<dialog>` com `showModal()`. Em ações destrutivas, o foco inicial fica em
   "Cancelar".
 - **Diálogos animados:** todo `<dialog>` leva a classe `.dialogo-animado` (`index.css`), que dá o fundo
-  `--cor-veu`; não use `backdrop:bg-*`. A janela entra com fade e escala de `0.96` para `1` e o fundo
-  escurece em fade (`200ms`, `--curva-saida`, via `@starting-style`). A saída faz o caminho inverso onde
-  há suporte a `overlay` (Chrome, Edge). No Firefox e no Safari, ela fecha na hora.
+  `--cor-veu`; não use `backdrop:bg-*`. A entrada (item 8) usa `@starting-style`, e o fundo escurece em
+  fade. A saída faz o caminho inverso onde há suporte a `overlay` (Chrome, Edge). No Firefox e no Safari,
+  ela fecha na hora.
   - **Conteúdo durante a saída:** não desmonte o conteúdo ao fechar. Guarde o que a janela mostra e use
     um estado `aberto` separado, que chama `showModal()`/`close()`. Assim a saída anima com o mesmo
     texto. É o que fazem o `ProvedorConfirmacao` (com `key` por pedido) e o modal de compromissos do dia.
@@ -501,5 +558,6 @@ alguém → `alerta`; problema → `perigo`; futuro/informativo → `info`; ence
   do menu (`bg-menu` e `--cor-menu-luz`, com o gradiente vindo do canto oposto ao do menu); o verde
   principal já usa `primaria`. As outras telas de acesso (esqueci a senha, definir senha)
   usam a moldura `TelaAcesso.jsx`, só com tokens.
-- Não há tema escuro (`color-scheme: light`). Se for criado, ele deve sair só da troca das
-  variáveis de `:root`.
+- **Tema escuro:** o botão no cabeçalho alterna claro/escuro (`TemaContext`), aplicando a classe
+  `dark` no `<html>` e guardando a escolha em `lifescan-tema`; sem escolha salva, segue o tema do
+  sistema. A troca vem só das variáveis de `.dark` em `index.css`; não duplique cores nos componentes.

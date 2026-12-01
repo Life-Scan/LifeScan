@@ -9,11 +9,11 @@ from app.models.consulta import Consulta, TipoConsulta
 from app.models.documento import CategoriaDocumento, Documento, StatusDocumento
 from app.models.acompanhamento import Acompanhamento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao, TipoSolicitacao
-from app.schemas.consulta import ConsultaSaida
-from app.schemas.documento import DocumentoSaida
-from app.schemas.linha_do_tempo import EventoLinhaDoTempo, TipoEvento
-from app.schemas.solicitacao import SolicitacaoSaida
-from app.schemas.paginacao import Paginacao, dados_pagina
+from app.views.consulta import ConsultaSaida
+from app.views.documento import DocumentoSaida
+from app.views.linha_do_tempo import EventoLinhaDoTempo, TipoEvento
+from app.views.solicitacao import SolicitacaoSaida
+from app.views.paginacao import Paginacao, dados_pagina
 
 ROTULOS_SOLICITACAO = {
     TipoSolicitacao.exame: "exame",

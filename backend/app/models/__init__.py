@@ -9,6 +9,7 @@ from app.models.consentimento import Consentimento
 from app.models.consulta import Consulta, Prescricao, TipoConsulta
 from app.models.registro_acesso import RegistroAcesso
 from app.models.documento import CategoriaDocumento, Documento, StatusDocumento
+from app.models.exclusao_arquivo import ExclusaoArquivo
 from app.models.solicitacao import Solicitacao, StatusSolicitacao, TipoSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
 
@@ -22,6 +23,7 @@ __all__ = [
     "Consentimento",
     "Consulta",
     "Documento",
+    "ExclusaoArquivo",
     "PassoAcompanhamento",
     "Prescricao",
     "RegistroAcesso",

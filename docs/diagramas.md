@@ -6,8 +6,8 @@ O GitHub mostra os diagramas desenhados; as mesmas figuras estão em imagem na p
 
 ## Diagrama de classes
 
-No modelo conceitual, Médico, Paciente e Parceiro são especializações de Usuário. No banco,
-as três ficam em uma única tabela (`usuarios`), diferenciadas por `tipo_usuario`.
+No modelo conceitual, Médico, Paciente, Parceiro e Colaborador são especializações de Usuário. No
+banco, as quatro ficam em uma única tabela (`usuarios`), diferenciadas por `tipo_usuario`.
 
 - `senha_hash` fica vazio até o primeiro acesso; até lá vale a senha provisória enviada por email.
 - `definirSenha` só existe logo depois de entrar com a senha provisória.
@@ -54,6 +54,10 @@ classDiagram
         +criarSolicitacao(acompanhamento, destinatario)
         +concluirOuCancelar(solicitacao)
         +revisarDocumento(documento, observacao)
+        +agendarConsulta(acompanhamento, data_hora)
+        +remarcarConsulta(agendamento, data_hora)
+        +cancelarConsulta(agendamento)
+        +registrarSituacao(agendamento, situacao)
     }
     class Paciente {
         +verAcompanhamento()
@@ -67,6 +71,13 @@ classDiagram
         +verAnamnese(paciente)
         +verSolicitacoesParaMim()
         +enviarDocumento(acompanhamento, arquivo)
+    }
+    class Colaborador {
+        +verAgenda()
+        +agendarConsulta(acompanhamento, data_hora)
+        +remarcarConsulta(agendamento, data_hora)
+        +cancelarConsulta(agendamento)
+        +registrarSituacao(agendamento, situacao)
     }
 
     class Anamnese {
@@ -139,10 +150,36 @@ classDiagram
         +int tamanho_bytes
         +datetime criado_em
     }
+    class Agendamento {
+        +int id
+        +datetime data_hora
+        +StatusAgendamento status
+        +str observacao
+        +datetime criado_em
+        +datetime atualizado_em
+    }
+    class Consentimento {
+        +int id
+        +str finalidade
+        +str versao_termo
+        +datetime concedido_em
+        +datetime revogado_em
+        +str ip_aceite
+    }
+    class RegistroAcesso {
+        +int id
+        +int usuario_id
+        +str tipo_usuario
+        +int acompanhamento_id
+        +str acao
+        +datetime ocorreu_em
+    }
+    note for RegistroAcesso "pseudônimo: sem FK para usuarios"
 
     Usuario <|-- Medico
     Usuario <|-- Paciente
     Usuario <|-- Parceiro
+    Usuario <|-- Colaborador
 
     Medico "1" --> "0..*" Usuario : cria a conta
     Paciente "1" --> "0..1" Anamnese : tem
@@ -160,19 +197,24 @@ classDiagram
     Documento "0..*" --> "1" Usuario : enviado por
     Acompanhamento "1" *-- "0..*" Arquivo
     Arquivo "0..*" --> "1" Usuario : enviado por
+    Acompanhamento "1" *-- "0..*" Agendamento
+    Usuario "1" --> "0..*" Agendamento : cria
+    Usuario "1" --> "0..*" Consentimento : aceita (paciente)
+    Acompanhamento "1" ..> "0..*" RegistroAcesso : audita
 ```
 
 Enumerações usadas nos atributos:
 
 | Enumeração | Valores |
 |---|---|
-| `TipoUsuario` | `medico`, `paciente`, `parceiro` |
+| `TipoUsuario` | `medico`, `paciente`, `parceiro`, `colaborador` |
 | `PassoAcompanhamento` | `consulta`, `exame`, `retorno` |
 | `StatusAcompanhamento` | `ativo`, `encerrado` |
 | `Sexo` | `masculino`, `feminino`, `outro` |
 | `TipoConsulta` | `consulta`, `retorno` |
 | `StatusSolicitacao` | `pendente`, `atendida`, `cancelada` |
 | `StatusDocumento` | `enviado`, `revisado` |
+| `StatusAgendamento` | `agendada`, `realizada`, `cancelada`, `faltou` |
 | `TipoSolicitacao` | `exame`, `consulta_extra`, `orientacao_profissional`, `outro` |
 | `CategoriaDocumento` | `exame`, `laudo`, `plano_alimentar`, `plano_treino`, `orientacao`, `outro` |
 
@@ -186,10 +228,10 @@ Corresponde às tabelas criadas pelas migrações do Alembic.
 erDiagram
     USUARIOS {
         int id PK
-        enum tipo_usuario "medico | paciente | parceiro"
+        enum tipo_usuario "medico | paciente | parceiro | colaborador"
         varchar nome
         varchar email UK
-        varchar profissao "NULL só para paciente (CHECK)"
+        varchar profissao "NULL para paciente e colaborador (CHECK)"
         varchar senha_hash "NULL até o primeiro acesso"
         varchar senha_provisoria_hash "NULL"
         datetime senha_provisoria_expira_em "NULL"
@@ -279,6 +321,33 @@ erDiagram
         int enviado_por_id FK
         datetime criado_em
     }
+    AGENDAMENTOS {
+        int id PK
+        int acompanhamento_id FK
+        datetime data_hora
+        enum status "agendada | realizada | cancelada | faltou"
+        varchar observacao "NULL"
+        int criado_por_id FK
+        datetime criado_em
+        datetime atualizado_em
+    }
+    CONSENTIMENTOS {
+        int id PK
+        int usuario_id FK
+        varchar finalidade
+        varchar versao_termo
+        datetime concedido_em
+        datetime revogado_em "NULL"
+        varchar ip_aceite "NULL"
+    }
+    REGISTROS_ACESSO {
+        int id PK
+        int usuario_id "sem FK"
+        varchar tipo_usuario
+        int acompanhamento_id "sem FK"
+        varchar acao "leitura | escrita"
+        datetime ocorreu_em
+    }
 
     USUARIOS ||--o| ANAMNESES : "tem (paciente)"
     USUARIOS ||--o{ ACOMPANHAMENTOS : "conduz (médico)"
@@ -295,15 +364,22 @@ erDiagram
     ARQUIVOS ||--|| DOCUMENTOS : "conteúdo"
     ACOMPANHAMENTOS ||--o{ ARQUIVOS : "guarda"
     USUARIOS ||--o{ ARQUIVOS : "envia (arquivo)"
+    ACOMPANHAMENTOS ||--o{ AGENDAMENTOS : "tem"
+    USUARIOS ||--o{ AGENDAMENTOS : "cria"
+    USUARIOS ||--o{ CONSENTIMENTOS : "aceita (paciente)"
 ```
+
+`registros_acesso` não tem chave estrangeira: guarda só o id e o tipo do usuário, para a trilha
+sobreviver à exclusão da conta.
 
 ## Diagrama de casos de uso
 
 O Mermaid não tem um tipo próprio para casos de uso; o fluxograma abaixo segue o mesmo formato.
-O médico fica à esquerda; paciente e parceiro, à direita. O paciente não tem o UC20, e o parceiro
-não tem o UC15 (ele não vê a linha do tempo, as consultas nem os documentos de outras pessoas).
-No UC24, o parceiro só visualiza e baixa os documentos que ele mesmo enviou. O UC23 só vale para
-paciente desativado e sem histórico.
+O médico fica à esquerda; paciente, parceiro e colaborador, à direita. O paciente não tem o UC20,
+e o parceiro não tem o UC15 (ele não vê a linha do tempo, as consultas nem os documentos de outras
+pessoas). No UC24, o parceiro só visualiza e baixa os documentos que ele mesmo enviou. O UC23 só
+vale para paciente desativado e sem histórico. O colaborador só tem a agenda (UC25 a UC29) e não
+acessa acompanhamentos.
 
 ![Diagrama de casos de uso](diagramas/casos-de-uso.png)
 
@@ -319,7 +395,7 @@ flowchart LR
 
         subgraph Gestao["Gestão (só o médico)"]
             direction TB
-            UC04(["UC04 Criar conta de paciente ou parceiro"])
+            UC04(["UC04 Criar conta de paciente, parceiro ou colaborador"])
             UC05(["UC05 Reenviar acesso"])
             UC06(["UC06 Ativar / desativar conta"])
             UC22(["UC22 Editar conta (nome, email, profissão)"])
@@ -332,6 +408,15 @@ flowchart LR
             UC12(["UC12 Criar solicitação com prazo"])
             UC13(["UC13 Concluir / cancelar solicitação"])
             UC14(["UC14 Revisar documento"])
+        end
+
+        subgraph Agenda["Agenda (médico e colaborador)"]
+            direction TB
+            UC25(["UC25 Ver agenda de consultas"])
+            UC26(["UC26 Agendar consulta"])
+            UC27(["UC27 Remarcar consulta"])
+            UC28(["UC28 Cancelar consulta"])
+            UC29(["UC29 Registrar consulta realizada ou falta"])
         end
 
         subgraph Comum["Uso do dia a dia"]
@@ -350,15 +435,19 @@ flowchart LR
 
     P["👤 Paciente"]
     R["👤 Parceiro"]
-    E["✉️ Serviço de email (SMTP)"]
+    C["👤 Colaborador"]
+    E["✉️ Serviço de email (Brevo)"]
 
     M --- UC04 & UC05 & UC06 & UC22 & UC23 & UC07 & UC08 & UC09 & UC10 & UC11 & UC12 & UC13 & UC14
     M --- UC01 & UC15 & UC16 & UC17 & UC24 & UC18 & UC19
+    M --- UC25 & UC26 & UC27 & UC28 & UC29
 
     UC01 & UC15 & UC16 & UC17 & UC24 & UC18 & UC19 --- P
     UC01 & UC16 & UC17 & UC24 & UC18 & UC19 & UC20 --- R
+    UC01 & UC25 & UC26 & UC27 & UC28 & UC29 --- C
     UC02 & UC03 --- P
     UC02 & UC03 --- R
+    UC02 & UC03 --- C
 
     UC04 -.->|include| UC21
     UC05 -.->|include| UC21

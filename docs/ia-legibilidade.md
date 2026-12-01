@@ -4,6 +4,9 @@ Componente de Inteligência Artificial do LifeScan, no eixo **Computação Visua
 descreve o que o componente faz, como funciona, de onde vêm os dados, os resultados obtidos, as
 limitações e como reproduzir tudo. Ele serve de base para a seção de IA do relatório do projeto.
 
+Além de avaliar a qualidade da captura, o componente **extrai o texto** dos documentos enviados —
+texto nativo de TXT, DOCX e PDF digital, e OCR local de imagens e PDF escaneado (seção 8).
+
 ## 1. Problema e objetivo
 
 No LifeScan, o paciente e os parceiros enviam fotos de documentos: exames, laudos, planos e
@@ -88,10 +91,16 @@ longe do limite, maior a confiança.
 
 Os seis limiares (`nitidez_minima`, `brilho_minimo`, `brilho_maximo`, `resolucao_minima_px`,
 `altura_texto_relativa_minima` e `angulo_maximo`) são calibrados por **busca coordenada** no conjunto
-de treino. O script ajusta um limiar de cada vez, com os outros fixos, testando candidatos (quantis
-do indicador ou valores fixos) e mantendo o que maximiza o **F1 macro** das cinco classes. Faz isso
-em algumas passadas. A busca em grade completa foi descartada porque seis limiares geram mais de 500
-mil combinações.
+de treino. O script ajusta um limiar de cada vez, com os outros fixos, e mantém o que maximiza o
+**F1 macro** das cinco classes. Faz isso em algumas passadas. A busca em grade completa foi
+descartada porque seis limiares geram mais de 500 mil combinações.
+
+Os candidatos de cada limiar são os **pontos médios entre valores vizinhos** observados no conjunto
+de treino. Para uma regra de um limiar só, o ponto médio entre dois valores é a única escolha que
+separa exatamente aqueles dois; o conjunto de pontos médios, portanto, cobre todas as partições
+possíveis. Uma grade por quantis deixava buracos: no brilho, os quantis saltavam de 231,8 para 242,6
+e nenhum candidato caía no vão onde estão as fotos estouradas (241 a 247), o que derrubava a
+acurácia de teste para 83,3%.
 
 O resultado fica em `ai-model/models/limiares.json`. O backend apenas lê esse arquivo: o modelo não
 é treinado em execução, e o frontend nunca acessa o modelo.
@@ -103,6 +112,8 @@ O resultado fica em `ai-model/models/limiares.json`. O backend apenas lê esse a
 | Modelo | `ai-model/models/limiares.json` | Limiares calibrados e métricas da última calibração |
 | Backend | `backend/app/services/qualidade_imagem.py` | Mede os indicadores e classifica |
 | Backend | `POST /ai/verificar-qualidade` (`backend/app/routers/ia.py`) | Recebe a foto (`multipart/form-data`, campo `arquivo`), exige login, respeita o limite de upload |
+| Backend | `backend/app/services/extracao_texto.py` | Extrai texto nativo (TXT, DOCX, PDF digital) e faz OCR de imagens e PDF escaneado (seção 8) |
+| Backend | `GET /documents/{id}/text` (`backend/app/routers/documentos.py`) | Devolve o texto do documento sob demanda, com as mesmas regras de acesso dos documentos |
 | Frontend | `verificarQualidade()` em `frontend/src/api/servicos.js` | Chama a rota |
 | Frontend | `CampoArquivo` em `frontend/src/components/ui.jsx` | Chama a IA quando o arquivo é imagem e mostra o aviso abaixo da miniatura |
 
@@ -161,19 +172,23 @@ Com fundo escuro, essas imagens cairiam primeiro na regra de iluminação e o r�
 ### 6.1 Última calibração registrada (modelo 2.0)
 
 Números de `ai-model/models/limiares.json` e `ai-model/README.md`, da execução de `calibrar.py` em
-27/11/2026. Essa execução foi feita **antes** de o dataset de cinco classes entrar na `develop`, com
-36 fotos de teste e sem amostras de `torta` e `baixa_resolucao`:
+28/11/2026, com o dataset completo de cinco classes (200 imagens, 60 no teste):
 
 | Métrica | Componente | Baseline ("sempre `boa`") |
 |---|---|---|
-| Acurácia (teste, 36 fotos) | 100,0% | 33,3% |
-| F1 macro (5 classes) | 0,600 | 0,100 |
+| Acurácia (teste, 60 fotos) | 91,7% | 20,0% |
+| F1 macro (5 classes) | 0,913 | 0,067 |
 
-O F1 macro ficou em 0,600 porque duas das cinco classes não tinham amostras: o F1 delas entra como
-zero na média. Nas três classes presentes, o componente acertou todas as fotos de teste.
+| Classe | Precisão | Recall | F1 |
+|---|---|---|---|
+| `boa` | 1,00 | 1,00 | 1,00 |
+| `torta` | 1,00 | 1,00 | 1,00 |
+| `borrada` | 0,71 | 1,00 | 0,83 |
+| `iluminacao` | 1,00 | 1,00 | 1,00 |
+| `baixa_resolucao` | 1,00 | 0,58 | 0,74 |
 
-Limiares calibrados: `nitidez_minima = 96,02`, `brilho_minimo = 132,08`,
-`brilho_maximo = 231,64`, `resolucao_minima_px = 600`,
+Limiares calibrados: `nitidez_minima = 310,48`, `brilho_minimo = 132,08`,
+`brilho_maximo = 236,84`, `resolucao_minima_px = 600`,
 `altura_texto_relativa_minima = 0,0040`, `angulo_maximo = 8,00`.
 
 Figuras da calibração (em `ai-model/resultados/`):
@@ -183,11 +198,11 @@ Figuras da calibração (em `ai-model/resultados/`):
 - `histograma_nitidez.png`: distribuição da nitidez por classe;
 - `exemplos_lado_a_lado.png`: exemplos de entrada e classe prevista.
 
-### 6.2 Validação da integração com o dataset de cinco classes
+### 6.2 Validação da integração ponta a ponta
 
-Para conferir a integração ponta a ponta, as 60 fotos de teste do dataset de cinco classes foram
-enviadas, uma a uma, para a rota `POST /ai/verificar-qualidade` do backend. Os limiares usados foram
-os da seção 6.1. A validação foi feita em 27/11/2026.
+Para conferir que o backend reproduz a calibração, as 60 fotos de teste foram enviadas, uma a uma,
+para a rota `POST /ai/verificar-qualidade`, autenticadas como médico. O resultado bateu com o do
+script de calibração: **55 acertos em 60** (91,7% de acurácia, F1 macro 0,913).
 
 | Real \ Previsto | boa | torta | borrada | iluminacao | baixa_resolucao |
 |---|---|---|---|---|---|
@@ -195,42 +210,132 @@ os da seção 6.1. A validação foi feita em 27/11/2026.
 | **torta** | 0 | 12 | 0 | 0 | 0 |
 | **borrada** | 0 | 0 | 12 | 0 | 0 |
 | **iluminacao** | 0 | 0 | 0 | 12 | 0 |
-| **baixa_resolucao** | 5 | 0 | 0 | 0 | 7 |
+| **baixa_resolucao** | 0 | 0 | 5 | 0 | 7 |
 
-| Métrica | Valor |
-|---|---|
-| Acurácia | 91,7% (55 de 60) |
-| F1 macro | 0,913 |
-| F1 por classe | `boa` 0,83 · `torta` 1,00 · `borrada` 1,00 · `iluminacao` 1,00 · `baixa_resolucao` 0,74 |
+Os cinco erros são todos do mesmo tipo: foto de **documento distante**, rotulada `baixa_resolucao`,
+que o componente chama de `borrada`. Nela a tabela da página funde as faixas de texto num bloco só, a
+altura relativa sai `1,0` (acima do limiar, então não dispara a regra de tamanho do texto) e a nitidez
+cai, então a regra de foco age primeiro. O motivo exibido ("fora de foco") fica errado, mas a foto
+continua sinalizada como ilegível.
 
-Os cinco erros são todos de `baixa_resolucao` classificada como `boa`. O provável motivo é o caso
-"documento longe": a resolução da foto é alta (1600×2133 px) e só a altura relativa do texto denuncia
-o problema. Com o limiar atual (0,0040), parte dessas fotos passa como boa. Para o usuário, o efeito
-é a ausência de aviso, nunca um bloqueio.
-
-> **Pendente:** recalibrar com `calibrar.py` sobre o dataset de cinco classes, já presente na
-> `develop`. Isso atualiza `limiares.json`, as métricas da seção 6.1 e as figuras. A expectativa é que
-> a calibração ajuste `altura_texto_relativa_minima` e corrija a maior parte dos erros acima. Depois
-> da recalibração, esta seção deve ser atualizada com os números novos.
+O efeito para o usuário é sempre um aviso, nunca um bloqueio. E, como `borrada` também é ilegível,
+**nenhuma foto ilegível foi classificada como legível**: na decisão binária (`boa` ou `torta` =
+legível), o componente acertou as 60 fotos.
 
 ## 7. Limitações
 
 - **Dados sintéticos.** Os limiares foram calibrados com páginas desenhadas por código. Fotos reais
   têm sombras, reflexos, papel amassado e fundos variados. Os limiares devem ser recalibrados com
   fotos reais de documentos genéricos (sem rostos e sem dados pessoais), usando o mesmo script.
-- **Qualidade de captura, não conteúdo.** O componente não lê o documento. Uma foto nítida de um
-  documento errado passa como `boa`. Ler o conteúdo seria OCR, uma evolução futura.
+- **Qualidade de captura, não conteúdo.** A classificação de legibilidade não lê o documento: uma
+  foto nítida de um documento errado passa como `boa`. A leitura do conteúdo é feita à parte, pela
+  extração de texto (seção 8), que também não valida se o documento é o correto.
 - **Prints de tela** podem parecer nítidos mesmo com baixa qualidade real.
 - **Papel muito claro ou sem textura** reduz o contraste das faixas de texto e a confiança da medida
   de altura e inclinação.
-- **Documento longe** é o caso mais difícil (seção 6.2), porque a imagem tem resolução alta e só o
-  tamanho relativo do texto denuncia o problema.
+- **Documento longe** é o caso mais difícil (seção 6.2): a imagem tem resolução alta e só o tamanho
+  relativo do texto denuncia o problema. A tabela da página funde as faixas de texto, a altura
+  relativa chega a `1,0` e a foto cai em `borrada`. O aviso continua correto (a foto é ilegível), mas
+  o motivo exibido é o errado.
 - **Um problema por vez.** A resposta traz uma única classe, a primeira na ordem das regras. Uma foto
   escura e torta recebe só o aviso de iluminação.
 - **Formatos.** A rota aceita JPG, PNG e WEBP. Outros formatos de imagem (como GIF) não são
   analisados, e o envio segue sem aviso.
 
-## 8. Como reproduzir
+## 8. Extração de texto dos documentos (OCR)
+
+### 8.1 Problema e objetivo
+
+O médico precisa ler o conteúdo dos documentos que chegam ao acompanhamento. Boa parte chega como
+foto ou PDF escaneado, sem texto selecionável. A extração devolve o texto para consulta pela API, sem
+alterar o arquivo original e sem gravar o conteúdo no banco.
+
+### 8.2 Formatos
+
+| Formato | Como o texto é obtido | Método |
+|---|---|---|
+| `txt` | Decodificação UTF-8 (com/sem BOM), com fallback `cp1252`/`latin-1` | `nativo` |
+| `docx` | Parágrafos e tabelas via `python-docx` | `nativo` |
+| `pdf` digital | Texto nativo de cada página | `nativo` |
+| `pdf` escaneado | Página renderizada a 200 DPI e enviada ao OCR | `ocr` |
+| `png`, `jpg`, `jpeg`, `webp` | OCR | `ocr` |
+| `dcm` | Sem extração (a rota responde `415`) | — |
+
+Em PDFs com páginas mistas (umas com texto, outras escaneadas), o método é `misto`.
+
+### 8.3 Como funciona
+
+- O OCR é **local**: RapidOCR + ONNX Runtime, modelos PP-OCRv6 small no idioma português, que já vêm
+  no pacote. Nenhum arquivo sai do servidor — requisito de LGPD e de funcionamento offline.
+- O motor é carregado uma vez por processo e a inferência é serializada (o RapidOCR não garante uso
+  concorrente).
+- Uma página de PDF só vai para o OCR quando o texto nativo tem menos de 40 caracteres. Isso evita
+  OCR desnecessário em PDFs digitais e cobre páginas escaneadas.
+- Limites: 20 páginas por PDF e 200 mil caracteres por resposta. O excedente é informado no campo
+  `aviso`.
+
+```mermaid
+flowchart TD
+    A["GET /documents/{id}/text"] --> B{"Extensão"}
+    B -->|"txt / docx"| C["Leitura nativa"]
+    B -->|"pdf"| D["PyMuPDF: texto por página"]
+    D --> E{"Página tem texto?"}
+    E -->|"sim"| F["Texto nativo"]
+    E -->|"não"| G["Renderiza a 200 DPI"]
+    G --> H["RapidOCR (local)"]
+    B -->|"imagem"| H
+    C & F & H --> I["Limpeza, limites e resposta"]
+```
+
+### 8.4 Integração
+
+| Camada | Onde |
+|---|---|
+| Backend | `backend/app/services/extracao_texto.py` |
+| Busca | `backend/app/services/busca_documentos.py` |
+| Rota | `GET /documents/{id}/text` e `GET /follow-ups/{id}/documents?busca=` em `backend/app/routers/documentos.py` |
+| Schema | `TextoDocumentoSaida` e `DocumentoBuscaSaida` em `backend/app/schemas/documento.py` |
+
+A rota usa as mesmas regras de acesso da listagem: médico e paciente leem todos os documentos do
+acompanhamento; o parceiro atribuído lê apenas os que ele mesmo enviou; colaborador não tem acesso.
+
+A extração é **sob demanda**, mas o resultado é guardado em cache cifrado: a primeira leitura (ou a
+primeira busca que precisa do documento) grava um JSON em `documentos.extracao_texto`, cifrado com
+Fernet como os textos clínicos da anamnese. As chamadas seguintes reutilizam o cache e não releem o
+arquivo. O cache só existe para a busca; a rota de texto continua devolvendo o mesmo contrato.
+
+A busca no texto (`?busca=`) ignora maiúsculas e acentos, exige todos os termos e devolve o `trecho`
+que casou em cada documento. Como o texto é cifrado em repouso, o filtro roda em Python, não no SQL.
+
+Exemplo de resposta:
+
+```json
+{
+  "documento_id": 12,
+  "texto": "Laudo de exames\nPaciente: Maria da Conceição Oliveira\nHemoglobina: 13,8 g/dL",
+  "metodo": "ocr",
+  "paginas": 1,
+  "confianca_media": 0.997,
+  "aviso": null
+}
+```
+
+Erros: `415` para DICOM, arquivo corrompido ou formato sem extração; `503` quando as bibliotecas de
+OCR/PDF não estão instaladas; `404`/`403` conforme o acesso ao documento.
+
+### 8.5 Limitações
+
+- **Manuscrito** não é reconhecido com confiabilidade; o modelo é treinado em texto impresso.
+- **Tabelas e colunas** podem perder o alinhamento: o texto sai na ordem de leitura do OCR, não como
+  tabela.
+- **Qualidade da captura** importa: fotos borradas ou escuras reduzem a confiança e podem gerar texto
+  incompleto. A verificação de qualidade (seções 1 a 6) ajuda a evitar esse caso antes do envio.
+- **PDF protegido por senha** é recusado com `415`.
+- **DICOM** não tem extração de texto nesta versão.
+- **Custo:** o OCR é a parte mais lenta da rota; por isso os limites de páginas e a serialização do
+  motor.
+
+## 9. Como reproduzir
 
 Requisitos: Python 3.11 ou superior.
 
@@ -255,9 +360,20 @@ Para ver o componente funcionando no sistema:
    borrada mostra o aviso amarelo abaixo da miniatura, e uma foto boa não mostra nada.
 4. O botão **Enviar** funciona nos dois casos.
 
+A extração de texto usa as dependências de `backend/requirements.txt` (`rapidocr`, `onnxruntime`,
+`pymupdf` e `python-docx`). Os modelos PP-OCRv6 small vêm no pacote `rapidocr`; não há download em
+tempo de execução.
+
 Os testes automatizados da rota ficam em `backend/tests/test_ia.py`:
 
 ```powershell
 cd backend
 .venv\Scripts\python -m pytest tests/test_ia.py
+```
+
+Os testes da extração de texto ficam em `backend/tests/test_extracao_texto.py`:
+
+```powershell
+cd backend
+.venv\Scripts\python -m pytest tests/test_extracao_texto.py
 ```

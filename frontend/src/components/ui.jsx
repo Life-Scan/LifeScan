@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import { textoDeDocx, urlDaPrimeiraPaginaDePdf } from '../utils/previaDocumentos'
-import { mensagemDeErro } from '../api/cliente'
-import { obterArquivo, verificarQualidade } from '../api/servicos'
+import { mensagemDeErro } from '../services/api/cliente'
+import { obterArquivo } from '../services/data/arquivos'
+import { verificarQualidade } from '../services/data/documentos'
 import {
   ACCEPT_ARQUIVOS,
   EXTENSOES_PERMITIDAS,
@@ -55,6 +56,16 @@ const FAIXA =
   '-mt-8 ml-[calc(50%-50cqw-2rem)] w-[calc(100cqw+4rem)] ' +
   'ate-900:-mt-[1.1rem] ate-900:ml-[calc(50%-50cqw-0.9rem)] ate-900:w-[calc(100cqw+1.8rem)]'
 const FAIXA_CONTEUDO = 'relative mx-auto grid max-w-[calc(1040px+4rem)] gap-[1.4rem] px-8 pt-7 pb-6 ate-900:px-[0.9rem]'
+
+/*
+ * Faixa do topo das janelas: o verde da faixa das páginas, em tamanho menor. A luz vem mais fraca (70%)
+ * porque os botões da direita ficam sobre ela. isolate: a linha de batimento (-z-10) fica atrás do
+ * texto e na frente do fundo. O contorno de foco usa o verde-claro, que aparece no fundo escuro.
+ */
+const JANELA_FAIXA =
+  'relative isolate flex shrink-0 flex-wrap items-start gap-3 px-[1.4rem] pt-[1.1rem] pb-[2.3rem] ate-720:px-4 ' +
+  '[background-image:radial-gradient(ellipse_at_100%_100%,color-mix(in_oklab,var(--janela-luz)_70%,transparent)_0,transparent_65%)] ' +
+  '[&_:focus-visible]:outline-menu-destaque'
 
 const AVATAR = 'inline-grid place-items-center shrink-0 rounded-full font-bold tracking-[0.02em] select-none'
 
@@ -112,21 +123,29 @@ export const estilos = {
     'box-border block p-[7px] font-mono text-[0.6rem] leading-[1.35] text-texto-suave overflow-hidden ' +
     '[word-break:break-word] whitespace-pre-wrap cursor-zoom-in',
 
-  dialogo:
-    'w-[min(440px,calc(100vw-2rem))] p-0 border-0 rounded-raio bg-superficie text-texto shadow-sombra-elevada ' +
-    'dialogo-animado',
-  dialogoConteudo: 'grid gap-[0.6rem] p-[1.4rem]',
+  // Janelas (DESIGN.md, item 8): a base é a mesma em Modal, ModalAgendaDia e Confirmacao; a largura vem de
+  // cada um. Faixa fixa e corpo com rolagem. dvh: no celular, a barra do navegador não corta o rodapé.
+  janela:
+    'max-h-[calc(100dvh-2rem)] flex-col open:flex overflow-hidden p-0 border-2 border-janela-borda rounded-raio ' +
+    'bg-superficie text-texto shadow-sombra-janela dialogo-animado',
+  janelaPerigo: 'border-janela-borda-perigo',
+  janelaPequena: 'w-[min(440px,calc(100vw-2rem))]',
+  // Verde da marca, como a faixa das páginas; vermelha nas confirmações destrutivas (CabecalhoModal)
+  janelaFaixa: `${JANELA_FAIXA} bg-menu [--janela-luz:var(--cor-menu-luz)] text-menu-destaque`,
+  janelaFaixaPerigo: `${JANELA_FAIXA} bg-faixa-perigo [--janela-luz:var(--cor-faixa-perigo-luz)] text-white`,
+  janelaBatimento: 'janela-batimento pointer-events-none absolute inset-x-0 bottom-[0.7rem] -z-10 h-7 w-full opacity-55',
+  janelaIcone:
+    'janela-icone inline-grid size-10 shrink-0 place-items-center rounded-raio-pequeno border border-menu-borda bg-menu-ativo',
+  janelaTitulo: 'm-0 text-[1.15rem] font-bold leading-[1.3] text-menu-texto-forte outline-none',
+  janelaDescricao: 'mt-0.5 text-[0.88rem] text-menu-texto',
+  // Botão só com ícone na faixa (fechar, anterior, próximo): 36px, com o nome em aria-label
+  janelaBotaoIcone:
+    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-raio-pequeno border border-menu-texto/45 ' +
+    'bg-transparent text-menu-texto transition-[background-color,color,scale] duration-150 ease-saida ' +
+    'hover:bg-menu-ativo hover:text-menu-texto-forte active:scale-[0.97]',
+  janelaCorpo: 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-[1.4rem] pt-[1.1rem] pb-[1.4rem]',
   dialogoMensagem: 'text-texto-suave',
-  dialogoAcoes: 'flex justify-end gap-2 flex-wrap mt-3',
-  // Modal de formulário (components/Modal.jsx): a largura vem do Modal; cabeçalho fixo e corpo com rolagem
-  modal: 'max-h-[calc(100dvh-2rem)] flex-col open:flex',
-  modalCabecalho: 'flex items-start justify-between gap-3 border-b border-borda px-[1.4rem] pt-[1.1rem] pb-[0.9rem]',
-  modalTitulo: 'm-0 text-[1.1rem] font-bold leading-[1.3]',
-  modalCorpo: 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-[1.4rem] pt-4 pb-[1.4rem]',
-  modalFechar:
-    'inline-flex size-9 shrink-0 items-center justify-center rounded-raio-pequeno border-0 bg-transparent text-texto-suave ' +
-    'cursor-pointer transition-[background-color,color] duration-150 hover:bg-superficie-suave hover:text-texto ' +
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primaria',
+  dialogoAcoes: 'flex justify-end gap-2 flex-wrap mt-[1.1rem]',
 
   pessoa: 'flex items-center gap-3 min-w-0 flex-1 [&>div]:min-w-0',
   pessoaNome: 'flex items-center gap-2 flex-wrap font-semibold',
@@ -208,10 +227,14 @@ export function Alerta({ tipo = 'info', children }) {
   if (!children) return null
   const Icone = ICONES_ALERTA[tipo]
   return (
-    // Entra com fade + 4px (animate-entrar) quando a mensagem aparece
-    <div className={`${ALERTA} ${ALERTAS[tipo]} animate-entrar`} role={tipo === 'erro' ? 'alert' : 'status'}>
-      <Icone size={17} aria-hidden="true" />
-      <div>{children}</div>
+    // Abre a altura com fade (animate-abrir): o que vem depois desce aos poucos, em vez de pular
+    <div className="grid grid-cols-[minmax(0,1fr)] grid-rows-[1fr] animate-abrir" role={tipo === 'erro' ? 'alert' : 'status'}>
+      <div className="min-h-0 overflow-hidden">
+        <div className={`${ALERTA} ${ALERTAS[tipo]}`}>
+          <Icone size={17} aria-hidden="true" />
+          <div>{children}</div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -312,7 +335,7 @@ export function EsqueletoFormulario({ campos = 3, texto = 'Carregando…' }) {
 export function EstadoVazio({ titulo, acao, children, ...opcoes }) {
   const { icone: Icone = Inbox, tituloComo: Titulo = 'p' } = opcoes
   return (
-    <div className="grid justify-items-center gap-[0.35rem] rounded-raio-pequeno bg-superficie-suave px-4 py-8 text-center">
+    <div className="grid justify-items-center gap-[0.35rem] rounded-raio-pequeno bg-superficie-suave px-4 py-8 text-center animate-entrar">
       <span className="mb-[0.45rem] grid size-12 place-items-center rounded-full bg-primaria-clara text-primaria" aria-hidden="true">
         <Icone size={22} strokeWidth={1.75} />
       </span>
@@ -412,7 +435,7 @@ export function CampoArquivo({ id, rotulo = 'Arquivo', arquivo, onChange, obriga
           </span>
           <MiniaturaEscolhida arquivo={arquivo} />
           {qualidade.verificando && (
-            <span className={estilos.ajuda} role="status">
+            <span className={cn(estilos.ajuda, 'animate-entrar')} role="status">
               Verificando a qualidade da foto…
             </span>
           )}
@@ -479,10 +502,10 @@ function conteudoDeAnexo(arquivo) {
 function CorpoMiniatura({ conteudo, nome }) {
   if (!conteudo) return <Paperclip size={15} aria-hidden="true" />
   if (conteudo.url) {
-    return <img src={conteudo.url} alt={`Miniatura de ${nome}`} className={estilos.miniaturaAnexo} />
+    return <img src={conteudo.url} alt={`Miniatura de ${nome}`} width={80} height={80} className={cn(estilos.miniaturaAnexo, 'animate-entrar')} />
   }
   return (
-    <span className={`${estilos.miniaturaAnexo} ${estilos.miniaturaTexto}`} aria-hidden="true">
+    <span className={`${estilos.miniaturaAnexo} ${estilos.miniaturaTexto} animate-entrar`} aria-hidden="true">
       {conteudo.texto}
     </span>
   )
@@ -490,8 +513,8 @@ function CorpoMiniatura({ conteudo, nome }) {
 
 /** Miniatura de anexo já enviado: imagem pequena ou começo do texto (baixado com o token). */
 function MiniaturaDeAnexo({ arquivo, aoAbrir }) {
-  const conteudoInicial = conteudosDeAnexos.get(arquivo.id)
-  const [conteudo, definConteudo] = useState(conteudoInicial)
+  const [conteudo, definConteudo] = useState(null)
+  const [falhou, setFalhou] = useState(false)
 
   useEffect(() => {
     let atual = true
@@ -499,13 +522,16 @@ function MiniaturaDeAnexo({ arquivo, aoAbrir }) {
       .then((resolvido) => {
         if (atual) definConteudo(resolvido)
       })
-      .catch(() => {}) // ficar sem miniatura não atrapalha: os botões de visualizar e baixar continuam
+      // Ficar sem miniatura não atrapalha: os botões de visualizar e baixar continuam
+      .catch(() => atual && setFalhou(true))
     return () => {
       atual = false
     }
   }, [arquivo])
 
-  if (!conteudo) return <Paperclip size={15} aria-hidden="true" />
+  if (falhou) return <Paperclip size={15} aria-hidden="true" />
+  // Baixando: o quadro já ocupa o lugar da miniatura, e a linha não cresce quando ela chega
+  if (!conteudo) return <BlocoEsqueleto className="size-[80px] rounded-[8px]" />
   return (
     <button type="button" className={estilos.miniaturaBotao} onClick={aoAbrir} title="Visualizar">
       <CorpoMiniatura conteudo={conteudo} nome={arquivo.nome_original} />

@@ -16,8 +16,8 @@ from app.models.acompanhamento import Acompanhamento, StatusAcompanhamento
 from app.models.agendamento import Agendamento, StatusAgendamento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao, TipoSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.documento import DocumentoSaida
-from app.schemas.painel import (
+from app.views.documento import DocumentoSaida
+from app.views.painel import (
     DocumentoPendente,
     AcompanhamentoResumo,
     PainelColaborador,
@@ -26,7 +26,7 @@ from app.schemas.painel import (
     PainelParceiro,
     SolicitacaoPendente,
 )
-from app.schemas.solicitacao import SolicitacaoSaida
+from app.views.solicitacao import SolicitacaoSaida
 
 
 def _acompanhamentos_em_andamento(sessao: Session, usuario: Usuario) -> dict[int, Acompanhamento]:

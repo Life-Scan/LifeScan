@@ -1,9 +1,4 @@
 {
-  "src/components/AgendaConsultas.jsx": {
-    "jsx-a11y/no-autofocus": {
-      "count": 1
-    }
-  },
   "src/components/Confirmacao.jsx": {
     "jsx-a11y/click-events-have-key-events": {
       "count": 1
@@ -23,8 +18,70 @@
       "count": 1
     }
   },
-  "src/context/AuthContext.jsx": {
+  "src/contexts/AuthContext.jsx": {
     "react-refresh/only-export-components": {
+      "count": 1
+    }
+  },
+  "src/features/Acesso/pages/DefinirSenha.jsx": {
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    }
+  },
+  "src/features/Acesso/pages/EsqueciSenha.jsx": {
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    }
+  },
+  "src/features/Acesso/pages/Login.jsx": {
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    }
+  },
+  "src/features/Acompanhamento/components/AbaLinhaDoTempo.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/features/Acompanhamento/components/AbaSolicitacoes.jsx": {
+    "react-refresh/only-export-components": {
+      "count": 1
+    }
+  },
+  "src/features/Acompanhamento/pages/Acompanhamento.jsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/features/Acompanhamento/pages/Acompanhamentos.jsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/features/Agenda/components/AgendaConsultas.jsx": {
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    }
+  },
+  "src/features/Contas/pages/Usuarios.jsx": {
+    "jsx-a11y/no-autofocus": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/features/Painel/pages/Painel.jsx": {
+    "no-unused-vars": {
       "count": 1
     }
   },
@@ -33,63 +90,6 @@
       "count": 1
     },
     "react-hooks/refs": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/Acompanhamentos.jsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/DefinirSenha.jsx": {
-    "jsx-a11y/no-autofocus": {
-      "count": 1
-    }
-  },
-  "src/pages/EsqueciSenha.jsx": {
-    "jsx-a11y/no-autofocus": {
-      "count": 1
-    }
-  },
-  "src/pages/Login.jsx": {
-    "jsx-a11y/no-autofocus": {
-      "count": 1
-    }
-  },
-  "src/pages/Painel.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/Usuarios.jsx": {
-    "jsx-a11y/no-autofocus": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/acompanhamento/AbaLinhaDoTempo.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/acompanhamento/AbaSolicitacoes.jsx": {
-    "react-refresh/only-export-components": {
-      "count": 1
-    }
-  },
-  "src/pages/acompanhamento/Acompanhamento.jsx": {
-    "react-hooks/exhaustive-deps": {
       "count": 1
     },
     "react-hooks/set-state-in-effect": {

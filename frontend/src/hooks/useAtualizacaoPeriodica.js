@@ -8,11 +8,18 @@ export const INTERVALO_PADRAO_MS = 30_000
  * - Pausa quando a aba fica oculta e atualiza assim que ela volta a ficar visível.
  * - `dependencias` reinicia a busca quando mudam (ex.: id do acompanhamento).
  * - Respostas atrasadas de buscas anteriores são descartadas.
+ * - Com `manterDados`, os dados anteriores continuam na tela durante a nova busca: o painel
+ *   (e o campo que disparou a busca) não remonta, então a digitação não perde o foco.
  *
  * Devolve { dados, erro, carregando, atualizar }. `atualizar()` força uma busca
  * imediata (útil depois de salvar algo).
  */
-export function useAtualizacaoPeriodica(buscar, intervaloMs = INTERVALO_PADRAO_MS, dependencias = []) {
+export function useAtualizacaoPeriodica(
+  buscar,
+  intervaloMs = INTERVALO_PADRAO_MS,
+  dependencias = [],
+  manterDados = false,
+) {
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState(null)
   const [carregando, setCarregando] = useState(true)
@@ -38,8 +45,10 @@ export function useAtualizacaoPeriodica(buscar, intervaloMs = INTERVALO_PADRAO_M
 
   useEffect(() => {
     setCarregando(true)
-    setDados(null)
-    setErro(null)
+    if (!manterDados) {
+      setDados(null)
+      setErro(null)
+    }
     atualizar()
 
     let temporizador = null
@@ -68,7 +77,7 @@ export function useAtualizacaoPeriodica(buscar, intervaloMs = INTERVALO_PADRAO_M
       numeroDaBusca.current++
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atualizar, intervaloMs, ...dependencias])
+  }, [atualizar, intervaloMs, manterDados, ...dependencias])
 
   return { dados, erro, carregando, atualizar }
 }

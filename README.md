@@ -6,8 +6,12 @@ O paciente acompanha o que precisa fazer; parceiros (nutricionista, fisioterapeu
 colaboram com documentos da sua área.
 
 - **Backend:** Python + FastAPI, SQLAlchemy 2.0, Alembic, MySQL (`/backend`)
-- **Frontend:** React + Vite + React Router + Axios, estilos com CSS Modules e ícones `lucide-react` (`/frontend`)
+- **Frontend:** React 19 + Vite + React Router + Axios, Tailwind 4 + shadcn/Radix e ícones `lucide-react` (`/frontend`)
 - **Especificação e decisões:** [`docs/projeto.md`](docs/projeto.md)
+- **Arquitetura e operação:** [API](docs/api.md) · [autorização](docs/autorizacao.md) ·
+  [arquivos](docs/arquivos.md) · [decisões](docs/decisoes.md)
+- **Componente de IA:** [`docs/ia-legibilidade.md`](docs/ia-legibilidade.md)
+- **LGPD:** [`docs/lgpd.md`](docs/lgpd.md)
 - **Diagramas:** [`docs/diagramas.md`](docs/diagramas.md)
 
 > Todos os comandos abaixo são para o **PowerShell** no Windows.
@@ -30,7 +34,7 @@ O sistema não depende de o paciente entrar: assim que a conta existe, o médico
 o acompanhamento e registrar tudo.
 
 > **Email:** com `EMAIL_MODE=console`, o email aparece apenas no terminal da API.
-> Para envio real, configure `EMAIL_MODE=smtp` e as variáveis SMTP no `.env`.
+> Para envio real, configure `EMAIL_MODE=brevo` e as variáveis `BREVO_*` no `.env`.
 
 ## Pré-requisitos
 
@@ -113,22 +117,27 @@ reenvia o acesso pela tela de cada um (**Pacientes**, **Parceiros** ou **Colabor
 | `MAX_UPLOAD_MB` | Tamanho máximo de upload (padrão 30) |
 | `DUE_SOON_DAYS` | Dias para uma solicitação ser considerada "próxima do prazo" (padrão 3) |
 | `APPOINTMENT_MIN_GAP_MINUTES` | Distância mínima, em minutos, entre duas consultas agendadas (padrão 30) |
-| `EMAIL_MODE` | Modo de envio de email: `console` (padrão em dev) ou `smtp` (envio real) |
+| `EMAIL_MODE` | Modo de envio de email: `console` (padrão em dev) ou `brevo` (envio real) |
 | `EMAIL_FROM` | Remetente mostrado nos emails (ex: `LifeScan <contato@clinica.com>`) |
-| `SMTP_HOST` | Host do servidor SMTP (ex: `smtp.gmail.com`, `smtp.office365.com`) |
-| `SMTP_PORT` | Porta do servidor SMTP (padrão `587` para STARTTLS ou `465` para SSL) |
-| `SMTP_USER` | Usuário/email de autenticação SMTP |
-| `SMTP_PASSWORD` | Senha ou senha de app do servidor SMTP |
-| `SMTP_TLS` | Habilita STARTTLS (`true`/`false`, padrão `true`) |
-| `SMTP_SSL` | Habilita SSL direto (`true`/`false`, padrão `false`) |
-| `SMTP_TIMEOUT` | Tempo limite da conexão em segundos (padrão `15`) |
+| `BREVO_API_KEY` | Chave da API transacional do Brevo (obrigatória quando `EMAIL_MODE=brevo`) |
+| `BREVO_API_URL` | Endpoint do Brevo (padrão `https://api.brevo.com/v3/smtp/email`) |
+| `BREVO_TIMEOUT` | Tempo limite das requisições ao Brevo, em segundos (padrão `15`) |
 | `FRONTEND_URL` | Endereço do frontend, usado nos emails (padrão `http://localhost:5173`) |
 | `ACCESS_PASSWORD_DAYS` | Validade da senha provisória de uma conta nova (padrão 7 dias) |
 | `RESET_PASSWORD_MINUTES` | Validade da senha provisória do "esqueci minha senha" (padrão 60 min) |
+| `FERNET_KEY` | Chave dos textos clínicos da anamnese (urlsafe base64). Sem ela, deriva do `JWT_SECRET` — defina em produção |
+| `AI_LIMIARES_PATH` | Arquivo com os limiares da IA, relativo à raiz do repositório (padrão `ai-model/models/limiares.json`) |
 
-### Testar envio de email / SMTP
+O frontend tem duas variáveis próprias, em `frontend/.env`:
 
-Para verificar se as credenciais de SMTP e a conexão estão funcionando:
+| Variável | Descrição |
+|---|---|
+| `VITE_API_URL` | Endereço do backend (padrão `http://localhost:8000`) |
+| `VITE_MAX_UPLOAD_MB` | Deve ser igual ao `MAX_UPLOAD_MB`; evita enviar um arquivo que será recusado |
+
+### Testar envio de email
+
+Para verificar se as credenciais do Brevo e a conexão estão funcionando:
 
 ```powershell
 python -m scripts.testar_smtp --para seu-email@exemplo.com
@@ -136,9 +145,9 @@ python -m scripts.testar_smtp --para seu-email@exemplo.com
 
 ### Dados de exemplo (opcional)
 
-Cria um paciente e um parceiro já com senha definida e um acompanhamento com anamnese preenchida,
-parceiro atribuído, consulta, solicitações (uma vencida e uma destinada ao parceiro) e um
-documento aguardando revisão. Se ainda não houver médico,
+Cria um paciente, um parceiro e um colaborador já com senha definida e um acompanhamento com
+anamnese preenchida, parceiro atribuído, consulta, solicitações (uma vencida e uma destinada ao
+parceiro) e um documento aguardando revisão. Se ainda não houver médico,
 cria também o médico de exemplo.
 
 ```powershell
@@ -198,20 +207,41 @@ Build de produção: `npm run build` (gera `frontend/dist`).
 - **Painel de pendências**: o médico vê documentos para revisar e solicitações vencidas ou perto
   do prazo; o paciente vê o que precisa fazer (vencidas em destaque) e as consultas extras
   marcadas; o parceiro vê as solicitações destinadas a ele.
-- **Pacientes e parceiros** (médico): uma tela só. No formulário, o médico escolhe se está
-  cadastrando um paciente ou um parceiro; abaixo, uma seção lista os pacientes e outra os
-  parceiros, com reenviar acesso e desativar/reativar.
-- **Acompanhamentos**: lista (médico), o acompanhamento do paciente, ou os pacientes atribuídos (parceiro);
-  abertura de novo acompanhamento (médico).
-- **Página do acompanhamento**: passo atual (o médico altera clicando), encerrar/reabrir, e abas de
+- **Pacientes, parceiros e colaboradores** (médico): uma tela para cada tipo (`/pacientes`,
+  `/parceiros`, `/colaboradores`), com busca, abas de ativos e desativados, edição, reenviar
+  acesso e desativar/reativar. A conta nova é criada no Painel, no formulário "Novo usuário".
+- **Acompanhamentos**: duas abas, Ativos e Inativos, com paginação e contagem por situação.
+  A busca filtra pelo nome do paciente ou pelo título do acompanhamento (doença/tratamento),
+  mantendo o termo ao alternar abas e voltando à primeira página ao trocar a busca.
+  O médico pode abrir vários acompanhamentos para o mesmo paciente. Em cada item da lista ficam
+  o lápis para editar título e descrição, Ativar/Inativar e a lixeira para excluir.
+  Inativar preserva os dados e deixa o tratamento somente para consulta; ativar libera novos registros.
+  As ações de gestão ficam na lista, e não no cabeçalho do detalhe.
+- **Página do acompanhamento**: passo atual (o médico altera clicando), indicação Ativo/Inativo, e abas de
   linha do tempo (com filtros), anamnese do paciente, consultas e prescrições, solicitações (para o
   paciente ou para um parceiro), documentos por categoria (envio, revisão, visualizar/baixar) e
   parceiros atribuídos.
+- **Excluir acompanhamento**: o médico responsável pode excluir um acompanhamento ativo ou
+  inativo pela lixeira na lista. A confirmação de perigo identifica o paciente e avisa que
+  documentos e arquivos, consultas e prescrições, solicitações, agendamentos, vínculos com parceiros
+  serão apagados definitivamente. A anamnese é uma ficha compartilhada do paciente: só é apagada
+  ao excluir o último acompanhamento, para não prejudicar outros tratamentos.
+  As contas, os consentimentos e a trilha pseudônima
+  de auditoria permanecem; outros acompanhamentos não são afetados. Depois da exclusão, o paciente
+  pode receber um novo acompanhamento.
+  Execute `alembic upgrade head` no backend antes de usar a funcionalidade. Os arquivos são
+  removidos do disco somente após a transação do banco ser confirmada. Se houver falha de disco,
+  a API retorna 202 e a interface informa a pendência; o administrador pode repetir a limpeza
+  com `python -m scripts.limpar_arquivos_excluidos` na pasta `backend`. A fila é persistente,
+  sem dados clínicos, para que uma falha ou reinicialização não perca os nomes dos arquivos.
 - **Visão do parceiro**: só a anamnese do paciente, as solicitações destinadas a ele e os próprios envios.
 - **Colaboradores** (médico): lista, busca, edição, reenviar acesso e desativar/reativar.
 - **Agenda de consultas** (no painel do médico, abaixo do cadastro de usuários, e no painel do colaborador):
   agendar consulta para um paciente que já passou pela primeira consulta, remarcar, cancelar e, depois do
   horário, marcar como realizada ou falta. Abas: próximas, a registrar, realizadas, faltas e canceladas.
+  Ao agendar, selecione também o acompanhamento; só aparecem tratamentos ativos com uma consulta
+  registrada. Se houver uma única opção, ela já vem selecionada. Na API, `acompanhamento_id` é
+  obrigatório quando houver mais de uma opção elegível para o paciente.
 - **Visão do colaborador**: só o painel, com a agenda de consultas.
 - **Visão do paciente**: o painel mostra também as próximas consultas agendadas.
 
@@ -223,42 +253,24 @@ busca o conteúdo somente da aba aberta. Veja [paginação e carregamento](docs/
 
 ## Endpoints disponíveis
 
-| Método | Rota | Descrição |
-|---|---|---|
-| POST | `/auth/login` | Login (`email`, `senha`), com a senha definitiva ou a provisória |
-| GET | `/auth/me` | Usuário autenticado |
-| POST | `/auth/set-password` | Define a senha (`nova_senha`) depois de entrar com a provisória |
-| POST | `/auth/forgot-password` | Envia uma senha provisória por email (`email`) |
-| POST | `/users` | Médico cria conta de paciente ou parceiro (`tipo_usuario`, `nome`, `email`, `profissao`) |
-| GET | `/users?tipo=` | Médico lista as contas (`paciente` / `parceiro`) |
-| PATCH | `/users/{id}` | Médico altera `nome`, `email`, `profissao` ou `ativo` |
-| POST | `/users/{id}/resend-access` | Médico reenvia os dados de acesso (nova senha provisória) |
-| POST | `/follow-ups` | Médico abre o acompanhamento de um paciente (`paciente_id`, `titulo`, `descricao`) |
-| GET | `/follow-ups` | Acompanhamentos do usuário (o parceiro vê os que lhe foram atribuídos) |
-| GET | `/follow-ups/{id}` | Detalhe do acompanhamento |
-| PATCH | `/follow-ups/{id}/step` | Médico altera o passo (`passo_atual`: `consulta`/`exame`/`retorno`) |
-| PATCH | `/follow-ups/{id}/status` | Médico encerra/reabre (`status`: `ativo`/`encerrado`) |
-| GET | `/follow-ups/{id}/anamnesis` | Anamnese do paciente (médico, paciente e parceiros atribuídos) |
-| PUT | `/follow-ups/{id}/anamnesis` | Médico cria ou substitui a anamnese |
-| GET | `/follow-ups/{id}/partners` | Parceiros atribuídos ao acompanhamento |
-| POST | `/follow-ups/{id}/partners` | Médico atribui um parceiro (`parceiro_id`) |
-| DELETE | `/follow-ups/{id}/partners/{parceiro_id}` | Médico remove o parceiro do acompanhamento |
-| POST | `/follow-ups/{id}/consultations` | Médico registra consulta/retorno com prescrições aninhadas |
-| GET | `/follow-ups/{id}/consultations` | Consultas do acompanhamento |
-| POST | `/follow-ups/{id}/requests` | Médico cria solicitação com prazo (`tipo`, `descricao`, `prazo`, `destinatario_id` opcional: paciente ou parceiro atribuído) |
-| GET | `/follow-ups/{id}/requests?status=` | Solicitações do acompanhamento (o parceiro vê só as destinadas a ele) |
-| PATCH | `/requests/{id}/complete` | Médico marca a solicitação como atendida |
-| PATCH | `/requests/{id}/cancel` | Médico cancela a solicitação |
-| POST | `/follow-ups/{id}/documents` | Envio de documento (multipart: `titulo`, `categoria`, `arquivo`, `solicitacao_id` opcional) |
-| GET | `/follow-ups/{id}/documents?categoria=` | Documentos do acompanhamento (o parceiro vê só os próprios envios) |
-| PATCH | `/documents/{id}/review` | Médico revisa o documento (`observacao_revisao`) |
-| GET | `/files/{id}/download?inline=` | Download autenticado do arquivo |
-| GET | `/follow-ups/{id}/timeline?tipos=` | Linha do tempo unificada `{tipo, id, data, resumo, dados}` (filtro: `consulta,documento,solicitacao`) |
-| GET | `/dashboard/pending` | Painel de pendências (conteúdo por tipo de usuário) |
-| GET | `/health` | Verificação de saúde da API |
+A lista completa, com payloads e códigos de erro, está em [`docs/api.md`](docs/api.md). Com o backend
+rodando, o contrato executável fica em `/docs` (Swagger).
+
+| Grupo | Rotas |
+|---|---|
+| Autenticação | `/auth/login`, `/auth/me`, `/auth/set-password`, `/auth/forgot-password`, `/auth/consentimento` |
+| Contas | `/users`, `/users/{id}`, `/users/{id}/resend-access` |
+| Acompanhamentos | `/follow-ups`, `/follow-ups/{id}`, `.../summary`, `.../step`, `.../status`, `.../timeline` |
+| Parceiros do acompanhamento | `/follow-ups/{id}/partners`, `/follow-ups/{id}/partners/{parceiro_id}` |
+| Anamnese | `/follow-ups/{id}/anamnesis`, `.../dados-basicos`, `.../acessos`, `.../portabilidade` |
+| Consultas e solicitações | `/follow-ups/{id}/consultations`, `/follow-ups/{id}/requests`, `/requests/{id}/complete`, `/requests/{id}/cancel` |
+| Documentos e arquivos | `/follow-ups/{id}/documents`, `/documents/{id}`, `/documents/{id}/review`, `/files/{id}/download` |
+| IA | `/ai/verificar-qualidade` |
+| Agenda | `/appointments`, `/appointments/{id}`, `/appointments/{id}/status`, `/appointments/patients` |
+| Painel e sistema | `/dashboard/pending`, `/health` |
 
 Categorias de documento: `exame`, `laudo`, `plano_alimentar`, `plano_treino`, `orientacao`, `outro`.
 
-Uploads aceitam `pdf, png, jpg, jpeg, webp, dcm, txt` com até 30 MB (415 para formato
+Uploads aceitam `pdf, png, jpg, jpeg, webp, dcm, txt, docx` com até 30 MB (415 para formato
 não permitido, 413 para arquivo grande). Os arquivos ficam em `backend/uploads/` com nome
 gerado (UUID) e só são acessíveis pela rota de download.

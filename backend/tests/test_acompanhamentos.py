@@ -26,14 +26,15 @@ def test_nao_abre_acompanhamento_para_paciente_desativado(cliente, medico):
     assert resposta.status_code == 409
 
 
-def test_paciente_tem_apenas_um_acompanhamento(cliente, medico, paciente, acompanhamento):
+def test_paciente_pode_ter_varios_acompanhamentos(cliente, medico, paciente, acompanhamento):
     resposta = cliente.post(
         "/follow-ups",
         json={"paciente_id": paciente["usuario"]["id"], "titulo": "Segundo acompanhamento"},
         headers=medico["headers"],
     )
-    assert resposta.status_code == 409
-    assert resposta.json()["detail"] == "Este paciente já possui um acompanhamento."
+    assert resposta.status_code == 201
+    assert resposta.json()["id"] != acompanhamento["id"]
+    assert len(cliente.get("/follow-ups", headers=paciente["headers"]).json()) == 2
 
 
 def test_paciente_e_parceiro_nao_abrem_acompanhamento(cliente, paciente, parceiro):

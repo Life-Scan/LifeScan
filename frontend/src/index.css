@@ -86,6 +86,11 @@
   --cor-menu-borda: rgb(255 255 255 / 15%);
   /* Resumo aberto + gaveta do Painel: verde mais claro e opaco (o menu com ~12% de branco por cima) */
   --cor-faixa-aberta: #256561;
+  /* Janelas (DESIGN.md, item 8): contorno, e a faixa vermelha das confirmações destrutivas */
+  --cor-janela-borda: var(--cor-primaria);
+  --cor-janela-borda-perigo: var(--cor-perigo);
+  --cor-faixa-perigo: #7f1a12;
+  --cor-faixa-perigo-luz: #c2382b;
 
   --raio: 12px;
   --raio-pequeno: 8px;
@@ -94,14 +99,19 @@
   --sombra: 0 1px 2px rgb(11 81 77 / 6%), 0 4px 12px rgb(11 81 77 / 4%);
   --sombra-hover: 0 2px 4px rgb(11 81 77 / 8%), 0 12px 28px rgb(11 81 77 / 10%);
   --sombra-elevada: 0 12px 32px rgb(16 24 40 / 18%);
+  --sombra-janela: 0 4px 12px rgb(4 30 28 / 14%), 0 24px 64px rgb(4 30 28 / 34%);
 
   /*
    * Movimento (DESIGN.md, item 7): 150ms para hover, cor e clique; 200ms para conteúdo que entra.
    * Curva de saída forte (começa rápido, assenta devagar). Só transform e opacity.
+   * As janelas são a exceção (abrem poucas vezes): mais longas e com a curva de gaveta, mais suave.
    */
   --duracao-rapida: 150ms;
   --duracao-media: 200ms;
+  --duracao-janela: 420ms;
+  --duracao-janela-sai: 260ms;
   --curva-saida: cubic-bezier(0.23, 1, 0.32, 1);
+  --curva-janela: cubic-bezier(0.32, 0.72, 0, 1);
   /* Faixa do topo: sombra interna vinda do menu, que fica "por cima" (lado esquerdo; no topo até 900px) */
   --sombra-faixa: inset 14px 0 18px -14px rgb(4 30 28 / 45%);
   --sombra-faixa-topo: inset 0 14px 18px -14px rgb(4 30 28 / 45%);
@@ -186,10 +196,15 @@
   --cor-menu: #0c3d3a;
   --cor-menu-luz: #19685c;
   --cor-faixa-aberta: #174945;
+  --cor-janela-borda: #2c6b64;
+  --cor-janela-borda-perigo: #7d3630;
+  --cor-faixa-perigo: #571812;
+  --cor-faixa-perigo-luz: #93302a;
 
   --sombra: 0 1px 2px rgb(0 0 0 / 32%), 0 4px 12px rgb(0 0 0 / 22%);
   --sombra-hover: 0 2px 6px rgb(0 0 0 / 40%), 0 12px 28px rgb(0 0 0 / 30%);
   --sombra-elevada: 0 12px 32px rgb(0 0 0 / 52%);
+  --sombra-janela: 0 4px 12px rgb(0 0 0 / 40%), 0 24px 64px rgb(0 0 0 / 62%);
 
   color-scheme: dark;
 }
@@ -332,31 +347,64 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+
+    /* Janelas: o fade continua; o deslocamento e a escala saem (.dialogo-animado) */
+    .dialogo-animado {
+      transition-duration: var(--duracao-media) !important;
+    }
+
+    /* Destaque do destino: só opacidade, continua */
+    .destaque-chegada {
+      animation-duration: 1600ms !important;
+    }
   }
 }
 
 /*
- * Diálogos (<dialog> com showModal()): entram com fade e escala de 0.96 para 1, e o fundo escurece em
- * fade (DESIGN.md, item 7). Use a classe .dialogo-animado no <dialog>; o fundo (--cor-veu) vem daqui,
- * sem backdrop:bg-*. Centralizado, então a escala parte do centro.
+ * Diálogos (<dialog> com showModal()), DESIGN.md, item 8. Use a classe .dialogo-animado no <dialog>; o fundo
+ * (--cor-veu) vem daqui, sem backdrop:bg-*. Centralizado, então a escala parte do centro.
+ *
+ * - Entrada: sobe 32px e cresce de 0.94 com a curva de gaveta, que distribui o movimento pelos 420ms. O
+ *   fade é mais curto, para a janela já estar visível enquanto sobe. O conteúdo vem logo atrás da faixa.
+ * - Saída: desce e encolhe um pouco enquanto some (260ms), mais rápida que a entrada e na mesma direção.
  */
 @layer components {
   .dialogo-animado {
+    --janela-desloca: 32px;
+    --janela-escala: 0.94;
     transition:
-      opacity var(--duracao-media) var(--curva-saida),
-      scale var(--duracao-media) var(--curva-saida);
+      opacity 220ms ease,
+      scale var(--duracao-janela-sai) var(--curva-janela),
+      translate var(--duracao-janela-sai) var(--curva-janela);
+  }
+
+  /* A duração vale para o estado de destino: [open] é a entrada, sem [open] é a saída */
+  .dialogo-animado[open] {
+    transition-duration: 240ms, var(--duracao-janela), var(--duracao-janela);
   }
 
   .dialogo-animado::backdrop {
     background-color: var(--cor-veu);
-    transition: opacity var(--duracao-media) var(--curva-saida);
+    transition: opacity var(--duracao-janela-sai) ease;
+  }
+
+  .dialogo-animado[open]::backdrop {
+    transition-duration: 300ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dialogo-animado {
+      --janela-desloca: 0px;
+      --janela-escala: 1;
+    }
   }
 
   /* Entrada: estado de partida no primeiro quadro depois do showModal() */
   @starting-style {
     .dialogo-animado[open] {
       opacity: 0;
-      scale: 0.96;
+      scale: var(--janela-escala);
+      translate: 0 var(--janela-desloca);
     }
 
     .dialogo-animado[open]::backdrop {
@@ -371,26 +419,88 @@
   @supports (overlay: auto) {
     .dialogo-animado {
       transition:
-        opacity var(--duracao-media) var(--curva-saida),
-        scale var(--duracao-media) var(--curva-saida),
-        overlay var(--duracao-media) allow-discrete,
-        display var(--duracao-media) allow-discrete;
+        opacity 220ms ease,
+        scale var(--duracao-janela-sai) var(--curva-janela),
+        translate var(--duracao-janela-sai) var(--curva-janela),
+        overlay var(--duracao-janela-sai) allow-discrete,
+        display var(--duracao-janela-sai) allow-discrete;
+    }
+
+    .dialogo-animado[open] {
+      transition-duration: 240ms, var(--duracao-janela), var(--duracao-janela), var(--duracao-janela), var(--duracao-janela);
     }
 
     .dialogo-animado:not([open]) {
       opacity: 0;
-      scale: 0.96;
+      scale: calc((1 + var(--janela-escala)) / 2);
+      translate: 0 calc(var(--janela-desloca) * 0.75);
     }
 
     .dialogo-animado::backdrop {
       transition:
-        opacity var(--duracao-media) var(--curva-saida),
-        overlay var(--duracao-media) allow-discrete,
-        display var(--duracao-media) allow-discrete;
+        opacity var(--duracao-janela-sai) ease,
+        overlay var(--duracao-janela-sai) allow-discrete,
+        display var(--duracao-janela-sai) allow-discrete;
     }
 
     .dialogo-animado:not([open])::backdrop {
       opacity: 0;
+    }
+  }
+
+  /*
+   * Dentro da janela, ao abrir: o ícone surge, o conteúdo sobe logo atrás da faixa e a linha de batimento
+   * se desenha uma vez. pathLength="100" e vão maior que a linha, como no logo do menu; parada, a linha
+   * fica inteira. As pontas da linha se apagam na máscara.
+   */
+  .janela-batimento {
+    mask-image: linear-gradient(90deg, transparent, #000 18%, #000 88%, transparent);
+  }
+
+  .janela-batimento path {
+    stroke-dasharray: 100 200;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dialogo-animado[open] .janela-batimento path {
+      animation: janela-batimento 1000ms cubic-bezier(0.65, 0, 0.35, 1) 220ms backwards;
+    }
+
+    .dialogo-animado[open] .janela-icone {
+      animation: janela-icone 360ms var(--curva-janela) 140ms backwards;
+    }
+
+    .dialogo-animado[open] > :not(header) {
+      animation: janela-conteudo 380ms var(--curva-janela) 90ms backwards;
+    }
+
+    .dialogo-animado[open] > footer {
+      animation-delay: 140ms;
+    }
+  }
+
+  /* Janela mudando de altura (useAlturaSuave): sem a barra de rolagem do corpo piscar no meio */
+  .dialogo-animado[data-ajustando] > :not(header, footer) {
+    overflow-y: hidden;
+  }
+
+  @keyframes janela-conteudo {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
+  }
+
+  @keyframes janela-batimento {
+    from {
+      stroke-dashoffset: 101;
+    }
+  }
+
+  @keyframes janela-icone {
+    from {
+      opacity: 0;
+      scale: 0.7;
     }
   }
 }
@@ -469,6 +579,38 @@
   }
 }
 
+/*
+ * Destaque do destino (DESIGN.md, "Movimento"): depois de levar a pessoa a outro ponto da tela, um anel
+ * acende e apaga em volta do lugar. Um <span key={pedido} className="destaque-chegada"> dentro de um pai
+ * relative; a key nova a cada pedido repete o destaque. Espera a rolagem chegar.
+ */
+@layer components {
+  .destaque-chegada {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--raio);
+    pointer-events: none;
+    opacity: 0;
+    box-shadow:
+      0 0 0 2px var(--cor-primaria),
+      0 0 0 7px var(--cor-primaria-anel);
+    animation: destaque-chegada 1600ms ease 400ms;
+  }
+
+  @keyframes destaque-chegada {
+    15%,
+    60% {
+      opacity: 1;
+    }
+  }
+}
+
+/* Troca de tema: a tela inteira passa de uma para a outra (TemaContext) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
 /* Texto só para leitores de tela. */
 .visualmente-oculto {
   position: absolute;
@@ -481,12 +623,18 @@
 
 /*
  * Animações próprias: animate-girar (spinner do <Carregando>) e animate-entrar (conteúdo que entra:
- * página na troca de rota, aba, filtro, página da lista e mês do calendário). ease-saida é a curva
- * dos tokens de movimento para usar nas transições (ease-saida duration-150).
+ * página na troca de rota, aba, filtro, página da lista e mês do calendário). animate-entrar-lado entra de
+ * um lado (--entrada-x, ex.: [--entrada-x:20px]), para o que tem direção: dia seguinte, abrir e voltar.
+ * animate-abrir abre a altura de um grid de uma linha (o <Alerta>), empurrando o que vem depois aos
+ * poucos. ease-saida é a curva dos tokens de movimento para usar nas transições (ease-saida duration-150).
  */
 @theme {
   --animate-girar: girar 0.8s linear infinite;
   --animate-entrar: entrar var(--duracao-media) var(--curva-saida) backwards;
+  --animate-entrar-lado: entrar-lado 260ms var(--curva-saida) backwards;
+  --animate-abrir: abrir 240ms var(--curva-saida) backwards;
+  /* Menu ao entrar no sistema (Layout): depois do login ou da verificação da sessão */
+  --animate-menu-entrar: menu-entrar 320ms var(--curva-saida) backwards;
   /* Cartão das telas de acesso (TelaAcesso): entra enquanto os painéis ainda deslizam */
   --animate-cartao-entrar: cartao-entrar 320ms var(--curva-saida) 60ms backwards;
   --ease-saida: var(--curva-saida);
@@ -495,6 +643,27 @@
     from {
       opacity: 0;
       transform: translateY(4px);
+    }
+  }
+
+  @keyframes entrar-lado {
+    from {
+      opacity: 0;
+      transform: translateX(var(--entrada-x, 0));
+    }
+  }
+
+  @keyframes abrir {
+    from {
+      opacity: 0;
+      grid-template-rows: 0fr;
+    }
+  }
+
+  @keyframes menu-entrar {
+    from {
+      opacity: 0;
+      transform: translateX(-14px);
     }
   }
 
@@ -566,12 +735,16 @@
   --color-menu-ativo: var(--cor-menu-ativo);
   --color-menu-borda: var(--cor-menu-borda);
   --color-faixa-aberta: var(--cor-faixa-aberta);
+  --color-faixa-perigo: var(--cor-faixa-perigo);
+  --color-janela-borda: var(--cor-janela-borda);
+  --color-janela-borda-perigo: var(--cor-janela-borda-perigo);
   --radius-raio: var(--raio);
   --radius-raio-pequeno: var(--raio-pequeno);
   --radius-raio-grande: var(--raio-grande);
   --shadow-sombra: var(--sombra);
   --shadow-sombra-hover: var(--sombra-hover);
   --shadow-sombra-elevada: var(--sombra-elevada);
+  --shadow-sombra-janela: var(--sombra-janela);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
