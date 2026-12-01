@@ -15,7 +15,7 @@ from app.models.acompanhamento import Acompanhamento, StatusAcompanhamento
 from app.models.agendamento import Agendamento, StatusAgendamento
 from app.models.consulta import Consulta
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.agendamento import (
+from app.views.agendamento import (
     AcompanhamentoAgendavel,
     AgendamentoAtualizacao,
     AgendamentoEntrada,
@@ -23,8 +23,8 @@ from app.schemas.agendamento import (
     PacienteAgendavel,
     StatusAgendamentoEntrada,
 )
-from app.schemas.base import DataHoraEntrada
-from app.schemas.paginacao import Pagina, Paginacao, paginar
+from app.views.base import DataHoraEntrada
+from app.views.paginacao import Pagina, Paginacao, paginar
 
 router = APIRouter(prefix="/appointments", tags=["Agendamentos"])
 

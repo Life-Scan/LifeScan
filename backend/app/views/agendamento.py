@@ -3,8 +3,8 @@ from typing import Annotated
 from pydantic import BaseModel, StringConstraints
 
 from app.models.agendamento import StatusAgendamento
-from app.schemas.base import DataHoraEntrada, DataHoraUTC, SchemaSaida
-from app.schemas.usuario import UsuarioResumo
+from app.views.base import DataHoraEntrada, DataHoraUTC, SchemaSaida
+from app.views.usuario import UsuarioResumo
 
 Observacao = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
 

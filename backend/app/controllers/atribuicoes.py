@@ -12,7 +12,7 @@ from app.db.sessao import obter_sessao
 from app.models.atribuicao import AtribuicaoParceiro
 from app.models.acompanhamento import Acompanhamento
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.atribuicao import AtribuicaoEntrada, AtribuicaoSaida
+from app.views.atribuicao import AtribuicaoEntrada, AtribuicaoSaida
 
 router = APIRouter(prefix="/follow-ups/{acompanhamento_id}/partners", tags=["Parceiros do acompanhamento"])
 

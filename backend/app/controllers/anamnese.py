@@ -18,7 +18,7 @@ from app.models.acompanhamento import Acompanhamento
 from app.models.consentimento import Consentimento
 from app.models.registro_acesso import RegistroAcesso
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.anamnese import (
+from app.views.anamnese import (
     AcessoAnamneseSaida,
     AnamneseEntrada,
     AnamneseSaida,
@@ -26,7 +26,7 @@ from app.schemas.anamnese import (
     DadosBasicosAnamneseEntrada,
     PortabilidadeAnamneseSaida,
 )
-from app.schemas.usuario import UsuarioResumo
+from app.views.usuario import UsuarioResumo
 from app.services.consentimento import tratamento_bloqueado_por_revogacao
 from app.services.registro_acesso import registrar_acesso
 

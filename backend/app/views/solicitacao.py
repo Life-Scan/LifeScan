@@ -4,7 +4,7 @@ from pydantic import BaseModel, StringConstraints
 
 from app.models.solicitacao import StatusSolicitacao, TipoSolicitacao
 from app.models.usuario import TipoUsuario
-from app.schemas.base import DataHoraEntrada, DataHoraUTC, SchemaSaida
+from app.views.base import DataHoraEntrada, DataHoraUTC, SchemaSaida
 
 
 class SolicitacaoEntrada(BaseModel):

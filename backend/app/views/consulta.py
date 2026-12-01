@@ -3,7 +3,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.models.consulta import TipoConsulta
-from app.schemas.base import DataHoraEntrada, DataHoraUTC, SchemaSaida
+from app.views.base import DataHoraEntrada, DataHoraUTC, SchemaSaida
 
 
 class PrescricaoEntrada(BaseModel):

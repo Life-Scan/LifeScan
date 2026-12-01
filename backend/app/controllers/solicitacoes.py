@@ -16,8 +16,8 @@ from app.db.sessao import obter_sessao
 from app.models.acompanhamento import Acompanhamento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao, TipoSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.solicitacao import SolicitacaoEntrada, SolicitacaoSaida
-from app.schemas.paginacao import Pagina, Paginacao, paginar
+from app.views.solicitacao import SolicitacaoEntrada, SolicitacaoSaida
+from app.views.paginacao import Pagina, Paginacao, paginar
 from sqlalchemy.orm import selectinload
 
 router = APIRouter(tags=["Solicitações"])

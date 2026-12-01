@@ -3,9 +3,9 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.documento import CategoriaDocumento, StatusDocumento
-from app.schemas.arquivo import ArquivoSaida
-from app.schemas.base import DataHoraUTC, SchemaSaida
-from app.schemas.usuario import UsuarioResumo
+from app.views.arquivo import ArquivoSaida
+from app.views.base import DataHoraUTC, SchemaSaida
+from app.views.usuario import UsuarioResumo
 
 
 class RevisaoEntrada(BaseModel):

@@ -15,14 +15,14 @@ from app.models.documento import CategoriaDocumento, Documento, StatusDocumento
 from app.models.acompanhamento import Acompanhamento
 from app.models.solicitacao import TIPOS_ATENDIDOS_POR_ENVIO, Solicitacao, StatusSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
-from app.schemas.documento import (
+from app.views.documento import (
     DocumentoBuscaSaida,
     DocumentoEdicao,
     DocumentoSaida,
     RevisaoEntrada,
     TextoDocumentoSaida,
 )
-from app.schemas.paginacao import Pagina, Paginacao, paginar, paginar_lista
+from app.views.paginacao import Pagina, Paginacao, paginar, paginar_lista
 from sqlalchemy.orm import selectinload
 from app.services.armazenamento import confirmar_ou_remover, remover_do_disco, salvar_upload
 from app.services.busca_documentos import buscar_em_documento, obter_extracao, termos_de_busca

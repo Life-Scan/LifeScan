@@ -3,8 +3,8 @@ from typing import Annotated
 from pydantic import BaseModel, StringConstraints
 
 from app.models.acompanhamento import PassoAcompanhamento, StatusAcompanhamento
-from app.schemas.base import DataHoraUTC, SchemaSaida
-from app.schemas.usuario import UsuarioResumo
+from app.views.base import DataHoraUTC, SchemaSaida
+from app.views.usuario import UsuarioResumo
 
 Titulo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=150)]
 
