@@ -78,6 +78,12 @@ export const estilos = {
     'ate-720:grid-cols-[1fr] ate-720:[border-bottom:1px_dashed_var(--cor-borda)] ate-720:pb-3',
 
   // Documentos
+  busca: 'relative [&_input]:w-full [&_input]:pr-[2.75rem]',
+  iconeBusca: 'pointer-events-none absolute top-1/2 right-[0.85rem] -translate-y-1/2 text-primaria',
+  trecho:
+    'mt-[0.55rem] rounded-r-raio-pequeno border-l-3 border-info bg-info-clara px-[0.8rem] py-[0.55rem] text-[0.9rem] ' +
+    TEXTO_LONGO,
+  trechoRotulo: 'mb-[0.15rem] block text-[0.74rem] font-semibold tracking-[0.04em] text-info uppercase',
   revisao:
     'mt-[0.7rem] rounded-r-raio-pequeno border-l-3 border-sucesso bg-sucesso-clara px-[0.8rem] py-[0.6rem] text-[0.92rem] animate-entrar',
 

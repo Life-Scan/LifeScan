@@ -16,25 +16,20 @@ from app.models.acompanhamento import Acompanhamento
 from app.models.solicitacao import TIPOS_ATENDIDOS_POR_ENVIO, Solicitacao, StatusSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
 from app.schemas.documento import (
+    DocumentoBuscaSaida,
     DocumentoEdicao,
     DocumentoSaida,
     RevisaoEntrada,
     TextoDocumentoSaida,
 )
-from app.schemas.paginacao import Pagina, Paginacao, paginar
+from app.schemas.paginacao import Pagina, Paginacao, paginar, paginar_lista
 from sqlalchemy.orm import selectinload
-from app.services.armazenamento import (
-    caminho_do_arquivo,
-    confirmar_ou_remover,
-    extrair_extensao,
-    remover_do_disco,
-    salvar_upload,
-)
+from app.services.armazenamento import confirmar_ou_remover, remover_do_disco, salvar_upload
+from app.services.busca_documentos import buscar_em_documento, obter_extracao, termos_de_busca
 from app.services.extracao_texto import (
     ErroArquivoInvalido,
     ErroComponenteIndisponivel,
     ErroFormatoNaoSuportado,
-    extrair_texto,
 )
 
 router = APIRouter(tags=["Documentos"])
@@ -113,21 +108,56 @@ def enviar_documento(
     return documento
 
 
-@router.get("/follow-ups/{acompanhamento_id}/documents", response_model=Pagina[DocumentoSaida] | list[DocumentoSaida])
+@router.get(
+    "/follow-ups/{acompanhamento_id}/documents",
+    response_model=Pagina[DocumentoBuscaSaida] | list[DocumentoBuscaSaida],
+)
 def listar_documentos(
     categoria: CategoriaDocumento | None = Query(None),
+    busca: str | None = Query(
+        None,
+        min_length=2,
+        max_length=80,
+        description="Procura no título e no texto extraído, sem diferenciar maiúsculas nem acentos.",
+    ),
     paginacao: Paginacao = Depends(),
     acompanhamento: Acompanhamento = Depends(obter_acompanhamento_com_acesso_de_parceiro),
     usuario: Usuario = Depends(obter_usuario_atual),
     sessao: Session = Depends(obter_sessao),
 ):
-    """Médico e paciente veem todos os documentos; o parceiro vê apenas os próprios envios."""
+    """Médico e paciente veem todos os documentos; o parceiro vê apenas os próprios envios.
+
+    Com ``busca``, todos os termos precisam aparecer no título ou no texto do documento.
+    A primeira busca extrai e guarda o texto dos documentos ainda não lidos (OCR local);
+    o resultado traz o ``trecho`` que casou.
+    """
     consulta = select(Documento).options(selectinload(Documento.enviado_por), selectinload(Documento.arquivo)).where(Documento.acompanhamento_id == acompanhamento.id)
     if usuario.tipo_usuario == TipoUsuario.parceiro:
         consulta = consulta.where(Documento.enviado_por_id == usuario.id)
     if categoria is not None:
         consulta = consulta.where(Documento.categoria == categoria)
-    return paginar(sessao, consulta.order_by(Documento.criado_em.desc(), Documento.id.desc()), paginacao)
+    consulta = consulta.order_by(Documento.criado_em.desc(), Documento.id.desc())
+
+    if busca is None:
+        return paginar(sessao, consulta, paginacao)
+
+    termos = termos_de_busca(busca)
+    if not termos:
+        return paginar_lista([], paginacao)
+
+    itens: list[DocumentoBuscaSaida] = []
+    for documento in sessao.scalars(consulta).unique():
+        trecho = buscar_em_documento(documento, termos)
+        if trecho is None:
+            continue
+        item = DocumentoBuscaSaida.model_validate(documento)
+        item.trecho = trecho
+        itens.append(item)
+
+    # O cache de extração é gravado pela busca; sem documentos novos, não há o que salvar.
+    if sessao.dirty:
+        sessao.commit()
+    return paginar_lista(itens, paginacao)
 
 
 @router.get("/documents/{documento_id}/text", response_model=TextoDocumentoSaida)
@@ -136,7 +166,7 @@ def ler_texto_documento(
     usuario: Usuario = Depends(obter_usuario_atual),
     sessao: Session = Depends(obter_sessao),
 ) -> TextoDocumentoSaida:
-    """Extrai o texto do documento sob demanda, sem gravar o conteúdo no banco.
+    """Extrai o texto do documento sob demanda e guarda o resultado cifrado para a busca.
 
     Usa o texto nativo de TXT, DOCX e PDF digital; imagens e PDF escaneado passam
     por OCR local. O parceiro só lê os documentos que ele mesmo enviou.
@@ -153,20 +183,17 @@ def ler_texto_documento(
         raise HTTPException(status.HTTP_404_NOT_FOUND, DOCUMENTO_NAO_ENCONTRADO)
 
     try:
-        conteudo = caminho_do_arquivo(documento.arquivo).read_bytes()
+        resultado = obter_extracao(documento)
     except FileNotFoundError:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "Arquivo do documento não encontrado."
         ) from None
-
-    try:
-        resultado = extrair_texto(conteudo, extrair_extensao(documento.arquivo.nome_original))
     except (ErroFormatoNaoSuportado, ErroArquivoInvalido) as erro:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(erro)) from erro
     except ErroComponenteIndisponivel as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
 
-    return TextoDocumentoSaida(
+    resposta = TextoDocumentoSaida(
         documento_id=documento.id,
         texto=resultado.texto,
         metodo=resultado.metodo,
@@ -174,6 +201,8 @@ def ler_texto_documento(
         confianca_media=resultado.confianca_media,
         aviso=resultado.aviso,
     )
+    sessao.commit()
+    return resposta
 
 
 @router.patch("/documents/{documento_id}/review", response_model=DocumentoSaida)

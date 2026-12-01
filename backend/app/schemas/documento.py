@@ -44,11 +44,17 @@ class DocumentoSaida(SchemaSaida):
     arquivo: ArquivoSaida
 
 
+class DocumentoBuscaSaida(DocumentoSaida):
+    """Documento na busca, com o trecho que casou com os termos."""
+
+    trecho: str | None = None
+
+
 MetodoExtracao = Literal["nativo", "ocr", "misto"]
 
 
 class TextoDocumentoSaida(BaseModel):
-    """Texto lido do documento, extraído sob demanda (não fica gravado no banco)."""
+    """Texto lido do documento, extraído sob demanda (com cache cifrado para a busca)."""
 
     documento_id: int
     texto: str

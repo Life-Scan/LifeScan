@@ -1,4 +1,4 @@
-import { FileCheck, FilePen, FileText, FileUp, Pencil, Trash2, Upload } from 'lucide-react'
+import { FileCheck, FilePen, FileSearch, FileText, FileUp, Pencil, Search, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 
 import { mensagemDeErro } from '../../api/cliente'
@@ -34,6 +34,10 @@ export default function AbaDocumentos({
   atualizar,
   filtro,
   setFiltro,
+  busca,
+  setBusca,
+  buscaAplicada,
+  carregando,
 }) {
   // Solicitações que este usuário pode atender com um envio: o médico, qualquer uma;
   // paciente e parceiro, só as destinadas a eles
@@ -78,6 +82,26 @@ export default function AbaDocumentos({
         />
       </Modal>
 
+      <div role="search" aria-label="Buscar nos documentos" className={estilos.busca}>
+        <label className="visualmente-oculto" htmlFor="documento-busca">
+          Buscar nos documentos por título, exame, sintoma ou valor
+        </label>
+        <input
+          id="documento-busca"
+          type="search"
+          placeholder="Buscar no título ou no texto (ex.: hemoglobina)"
+          value={busca}
+          onChange={(evento) => setBusca(evento.target.value)}
+          maxLength={80}
+        />
+        <Search className={estilos.iconeBusca} size={18} aria-hidden="true" />
+      </div>
+      {buscaAplicada.length >= 2 && carregando && (
+        <p className={ui.ajuda} role="status">
+          Buscando nos documentos…
+        </p>
+      )}
+
       {(
         <div className={estilos.filtros} role="group" aria-label="Filtrar por categoria">
           <button
@@ -104,7 +128,11 @@ export default function AbaDocumentos({
       )}
 
       {visiveis.length === 0 ? (
-        filtro ? (
+        buscaAplicada.length >= 2 ? (
+          <EstadoVazio icone={FileSearch} titulo="Nenhum documento encontrado">
+            Nenhum título ou texto contém &quot;{buscaAplicada}&quot;. Tente outra palavra ou limpe a busca.
+          </EstadoVazio>
+        ) : filtro ? (
           <EstadoVazio icone={FileText} titulo="Nenhum documento nesta categoria">
             Escolha &quot;Todos&quot; para ver os documentos das outras categorias.
           </EstadoVazio>
@@ -181,6 +209,13 @@ function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, atual
       <div className={estilos.acoesItem}>
         <Anexo arquivo={documento.arquivo} />
       </div>
+
+      {documento.trecho && (
+        <div className={estilos.trecho}>
+          <span className={estilos.trechoRotulo}>Trecho encontrado</span>
+          {documento.trecho}
+        </div>
+      )}
 
       {revisado && (
         <div className={estilos.revisao}>

@@ -107,7 +107,8 @@ Erro de validação (422) vem estruturado por campo:
 | Método | Rota | Quem | O que faz |
 |---|---|---|---|
 | POST | `/follow-ups/{id}/documents` | médico, paciente, parceiro | `multipart`: `titulo`, `categoria`, `arquivo`, `solicitacao_id` opcional |
-| GET | `/follow-ups/{id}/documents?categoria=` | médico, paciente, parceiro | lista conforme o vínculo |
+| GET | `/follow-ups/{id}/documents?categoria=&busca=` | médico, paciente, parceiro | lista conforme o vínculo; `busca` procura no título e no texto extraído |
+| GET | `/documents/{id}/text` | médico, paciente, parceiro (próprios) | devolve o texto do documento (`nativo`, `ocr` ou `misto`) |
 | PATCH | `/documents/{id}` | médico, parceiro (próprios) | altera `titulo` e `categoria` |
 | DELETE | `/documents/{id}` | médico, parceiro (próprios) | exclui documento e arquivo; reabre a solicitação atendida |
 | PATCH | `/documents/{id}/review` | médico | `observacao_revisao`; pode revisar de novo |
@@ -169,6 +170,31 @@ Erro de validação (422) vem estruturado por campo:
 
 `classe` ∈ `boa`, `torta`, `borrada`, `iluminacao`, `baixa_resolucao`. `legivel` é verdadeiro para
 `boa` e `torta`. A rota **não bloqueia nada**: o frontend mostra o aviso e o envio segue.
+
+**Busca nos documentos**
+
+`GET /follow-ups/{id}/documents?busca=hemoglobina` procura no título e no texto extraído do arquivo,
+sem diferenciar maiúsculas nem acentos. Todos os termos precisam aparecer (em qualquer linha). Cada
+item traz `trecho` com o trecho que casou:
+
+```json
+{
+  "itens": [
+    { "id": 12, "titulo": "Hemograma", "trecho": "Hemoglobina: 13,8 g/dL", "...": "demais campos do documento" }
+  ],
+  "pagina": 1, "tamanho": 20, "total": 1, "paginas": 1
+}
+```
+
+Na primeira busca, os documentos ainda não lidos são extraídos e guardados cifrados no banco
+(`extracao_texto`); as buscas seguintes reutilizam o cache. DICOM e arquivos ilegíveis não entram no
+resultado pelo conteúdo, mas continuam sendo encontrados pelo título. `busca` exige de 2 a 80 caracteres.
+
+**Texto do documento**
+
+`GET /documents/{id}/text` devolve `texto`, `metodo` (`nativo`, `ocr` ou `misto`), `paginas`,
+`confianca_media` e `aviso`. Responde `415` para DICOM ou formato sem extração e `503` quando as
+bibliotecas de OCR/PDF não estão instaladas. Limites: 20 páginas por PDF e 200 mil caracteres.
 
 ## Exemplo
 

@@ -40,3 +40,14 @@ def paginar(sessao: Session, consulta, parametros: Paginacao):
     pagina = min(parametros.pagina, paginas)
     itens = list(sessao.scalars(consulta.limit(parametros.tamanho).offset((pagina - 1) * parametros.tamanho)).unique())
     return dados_pagina(itens, pagina, parametros.tamanho, total)
+
+
+def paginar_lista(itens: list, parametros: Paginacao):
+    """Pagina uma lista já filtrada em memória (usada pela busca, que decifra o texto)."""
+    if parametros.pagina is None:
+        return itens
+    total = len(itens)
+    paginas = max(1, (total + parametros.tamanho - 1) // parametros.tamanho)
+    pagina = min(parametros.pagina, paginas)
+    inicio = (pagina - 1) * parametros.tamanho
+    return dados_pagina(itens[inicio : inicio + parametros.tamanho], pagina, parametros.tamanho, total)
