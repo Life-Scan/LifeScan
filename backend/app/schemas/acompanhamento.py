@@ -15,6 +15,11 @@ class AcompanhamentoEntrada(BaseModel):
     descricao: str | None = None
 
 
+class AcompanhamentoEdicao(BaseModel):
+    titulo: Titulo
+    descricao: Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)] | None = None
+
+
 class PassoEntrada(BaseModel):
     passo_atual: PassoAcompanhamento
 

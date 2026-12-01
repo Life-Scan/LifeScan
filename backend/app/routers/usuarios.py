@@ -1,7 +1,7 @@
 """Contas de pacientes, parceiros e colaboradores, criadas e administradas pelo médico."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,7 +31,8 @@ router = APIRouter(
 def _montar_saidas(sessao: Session, usuarios: list[Usuario]) -> list[ContaSaida]:
     ids = [usuario.id for usuario in usuarios]
     acompanhamentos = dict(
-        sessao.execute(select(Acompanhamento.paciente_id, Acompanhamento.id).where(Acompanhamento.paciente_id.in_(ids))).all()
+        sessao.execute(select(Acompanhamento.paciente_id, func.max(Acompanhamento.id))
+                       .where(Acompanhamento.paciente_id.in_(ids)).group_by(Acompanhamento.paciente_id)).all()
     )
     saidas = []
     for usuario in usuarios:

@@ -11,6 +11,7 @@ Observacao = Annotated[str, StringConstraints(strip_whitespace=True, max_length=
 
 class AgendamentoEntrada(BaseModel):
     paciente_id: int
+    acompanhamento_id: int | None = None
     data_hora: DataHoraEntrada
     observacao: Observacao | None = None
 
@@ -44,3 +45,8 @@ class PacienteAgendavel(SchemaSaida):
     id: int
     nome: str
     email: str
+
+
+class AcompanhamentoAgendavel(SchemaSaida):
+    id: int
+    titulo: str

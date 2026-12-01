@@ -16,6 +16,7 @@ from app.models.agendamento import Agendamento, StatusAgendamento
 from app.models.consulta import Consulta
 from app.models.usuario import TipoUsuario, Usuario
 from app.schemas.agendamento import (
+    AcompanhamentoAgendavel,
     AgendamentoAtualizacao,
     AgendamentoEntrada,
     AgendamentoSaida,
@@ -45,14 +46,25 @@ def _ja_teve_primeira_consulta():
     return exists().where(Consulta.acompanhamento_id == Acompanhamento.id)
 
 
-def _acompanhamento_para_agendar(sessao: Session, paciente_id: int) -> Acompanhamento:
+def _acompanhamento_para_agendar(sessao: Session, paciente_id: int, acompanhamento_id: int | None = None) -> Acompanhamento:
     """Acompanhamento do paciente, desde que ele possa ter consultas agendadas."""
     paciente = sessao.get(Usuario, paciente_id)
     if paciente is None or paciente.tipo_usuario != TipoUsuario.paciente:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Paciente não encontrado.")
     if not paciente.ativo:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A conta deste paciente está desativada.")
-    acompanhamento = sessao.scalar(select(Acompanhamento).where(Acompanhamento.paciente_id == paciente_id))
+    consulta = select(Acompanhamento).where(Acompanhamento.paciente_id == paciente_id)
+    if acompanhamento_id is not None:
+        consulta = consulta.where(Acompanhamento.id == acompanhamento_id)
+    else:
+        elegiveis = sessao.scalars(consulta.where(
+            Acompanhamento.status == StatusAcompanhamento.ativo, _ja_teve_primeira_consulta(),
+        )).all()
+        if len(elegiveis) > 1:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Selecione o acompanhamento para agendar esta consulta.")
+        if elegiveis:
+            return elegiveis[0]
+    acompanhamento = sessao.scalar(consulta.order_by(Acompanhamento.id.desc()))
     if acompanhamento is None or sessao.scalar(
         select(Consulta.id).where(Consulta.acompanhamento_id == acompanhamento.id).limit(1)
     ) is None:
@@ -129,7 +141,7 @@ def listar_pacientes_agendaveis(
 ):
     """Pacientes ativos, com acompanhamento ativo e que já passaram pela primeira consulta."""
     consulta = (
-        select(Usuario)
+        select(Usuario).distinct()
         .join(Acompanhamento, Acompanhamento.paciente_id == Usuario.id)
         .where(
             Usuario.tipo_usuario == TipoUsuario.paciente,
@@ -145,6 +157,19 @@ def listar_pacientes_agendaveis(
             Usuario.email.icontains(termo, autoescape=True),
         ))
     return paginar(sessao, consulta.order_by(Usuario.nome, Usuario.id), paginacao)
+
+
+@router.get("/patients/{paciente_id}/follow-ups", response_model=list[AcompanhamentoAgendavel])
+def listar_acompanhamentos_agendaveis(
+    paciente_id: int,
+    _: Usuario = Depends(exigir_equipe),
+    sessao: Session = Depends(obter_sessao),
+):
+    return sessao.scalars(select(Acompanhamento).join(Usuario, Usuario.id == Acompanhamento.paciente_id).where(
+        Acompanhamento.paciente_id == paciente_id,
+        Acompanhamento.status == StatusAcompanhamento.ativo,
+        Usuario.ativo.is_(True), _ja_teve_primeira_consulta(),
+    ).order_by(Acompanhamento.titulo, Acompanhamento.id)).all()
 
 
 @router.get("", response_model=Pagina[AgendamentoSaida] | list[AgendamentoSaida])
@@ -182,7 +207,7 @@ def agendar_consulta(
     usuario: Usuario = Depends(exigir_equipe),
     sessao: Session = Depends(obter_sessao),
 ) -> Agendamento:
-    acompanhamento = _acompanhamento_para_agendar(sessao, dados.paciente_id)
+    acompanhamento = _acompanhamento_para_agendar(sessao, dados.paciente_id, dados.acompanhamento_id)
     _validar_horario(sessao, dados.data_hora)
     agendamento = Agendamento(
         acompanhamento_id=acompanhamento.id,

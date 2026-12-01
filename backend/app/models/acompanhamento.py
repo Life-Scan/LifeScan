@@ -20,13 +20,13 @@ class StatusAcompanhamento(str, enum.Enum):
 
 
 class Acompanhamento(Base):
-    """Acompanhamento de tratamento. Cada paciente tem no máximo um acompanhamento (paciente_id é único)."""
+    """Tratamento individual; um paciente pode ter vários acompanhamentos."""
 
     __tablename__ = "acompanhamentos"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     medico_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
-    paciente_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), unique=True)
+    paciente_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
     titulo: Mapped[str] = mapped_column(String(150))
     descricao: Mapped[str | None] = mapped_column(Text)
     passo_atual: Mapped[PassoAcompanhamento] = mapped_column(

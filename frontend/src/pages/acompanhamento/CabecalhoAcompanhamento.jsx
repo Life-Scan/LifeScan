@@ -1,17 +1,15 @@
-import { ArrowLeft, Check, Lock, LockOpen } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { mensagemDeErro } from '../../api/cliente'
-import { alterarPasso, alterarStatusAcompanhamento } from '../../api/servicos'
-import { useConfirmar } from '../../components/Confirmacao'
+import { alterarPasso } from '../../api/servicos'
 import { Alerta, Avatar, Etiqueta, Faixa, estilos as ui } from '../../components/ui'
 import { cn } from '@/lib/utils'
 import { PASSOS, ROTULOS_PASSO, formatarData } from '../../utils/formatacao'
 import { estilos, passo as estilosPasso } from './estilosAcompanhamento'
 
 export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehParceiro, editavel, atualizar }) {
-  const confirmar = useConfirmar()
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const ativo = acompanhamento.status === 'ativo'
@@ -34,24 +32,6 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
     executar(() => alterarPasso(acompanhamento.id, passo))
   }
 
-  async function alternarStatus() {
-    const confirmado = await confirmar(
-      ativo
-        ? {
-            titulo: 'Encerrar este acompanhamento?',
-            mensagem: 'Ele fica disponível apenas para consulta, sem novos registros, até ser reaberto.',
-            rotuloConfirmar: 'Encerrar acompanhamento',
-            perigo: true,
-          }
-        : {
-            titulo: 'Reabrir este acompanhamento?',
-            mensagem: 'Voltará a ser possível registrar consultas, solicitações e documentos.',
-            rotuloConfirmar: 'Reabrir acompanhamento',
-          },
-    )
-    if (confirmado) executar(() => alterarStatusAcompanhamento(acompanhamento.id, ativo ? 'encerrado' : 'ativo'))
-  }
-
   const podeMudarPasso = ehMedico && editavel
   const indiceAtual = PASSOS.indexOf(acompanhamento.passo_atual)
 
@@ -70,7 +50,7 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
               </Link>
               <div className={estilos.tituloLinha}>
                 <h1 id="titulo-acompanhamento">{acompanhamento.titulo}</h1>
-                <Etiqueta variante={ativo ? 'sucesso' : 'neutra'}>{ativo ? 'Ativo' : 'Encerrado'}</Etiqueta>
+                <Etiqueta variante={ativo ? 'sucesso' : 'neutra'}>{ativo ? 'Ativo' : 'Inativo'}</Etiqueta>
               </div>
               <div className={estilos.pessoas}>
                 <span>
@@ -84,17 +64,6 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
               {acompanhamento.descricao && <p className={estilos.descricao}>{acompanhamento.descricao}</p>}
             </div>
           </div>
-          {ehMedico && (
-            <button
-              type="button"
-              className={cn(ui.botaoFaixa, ui.botaoPequeno)}
-              onClick={alternarStatus}
-              disabled={ocupado}
-            >
-              {ativo ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
-              {ativo ? 'Encerrar acompanhamento' : 'Reabrir acompanhamento'}
-            </button>
-          )}
         </div>
       </Faixa>
 

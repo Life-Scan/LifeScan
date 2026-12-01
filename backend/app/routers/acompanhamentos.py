@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -11,12 +11,14 @@ from app.core.deps import (
 )
 from app.db.sessao import obter_sessao
 from app.models.atribuicao import AtribuicaoParceiro
-from app.models.acompanhamento import Acompanhamento
+from app.models.acompanhamento import Acompanhamento, StatusAcompanhamento
 from app.models.usuario import TipoUsuario, Usuario
 from app.models.documento import Documento, StatusDocumento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao
-from app.schemas.acompanhamento import AcompanhamentoEntrada, AcompanhamentoSaida, PassoEntrada, StatusEntrada
+from app.schemas.acompanhamento import AcompanhamentoEdicao, AcompanhamentoEntrada, AcompanhamentoSaida, PassoEntrada, StatusEntrada
 from app.schemas.paginacao import Pagina, Paginacao, paginar
+from app.schemas.auth import MensagemSaida
+from app.services.exclusao_acompanhamento import excluir_dados_acompanhamento
 
 router = APIRouter(prefix="/follow-ups", tags=["Acompanhamentos"])
 
@@ -33,8 +35,6 @@ def criar_acompanhamento(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Paciente não encontrado.")
     if not paciente.ativo:
         raise HTTPException(status.HTTP_409_CONFLICT, "A conta deste paciente está desativada.")
-    if sessao.scalar(select(Acompanhamento.id).where(Acompanhamento.paciente_id == paciente.id)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Este paciente já possui um acompanhamento.")
 
     acompanhamento = Acompanhamento(
         medico_id=medico.id,
@@ -50,6 +50,7 @@ def criar_acompanhamento(
 @router.get("", response_model=Pagina[AcompanhamentoSaida] | list[AcompanhamentoSaida])
 def listar_acompanhamentos(
     paginacao: Paginacao = Depends(),
+    status_filtro: StatusAcompanhamento | None = Query(None, alias="status"),
     # O colaborador não participa dos acompanhamentos
     usuario: Usuario = Depends(exigir_tipo(TipoUsuario.medico, TipoUsuario.paciente, TipoUsuario.parceiro)),
     sessao: Session = Depends(obter_sessao),
@@ -64,11 +65,42 @@ def listar_acompanhamentos(
         consulta = consulta.join(
             AtribuicaoParceiro, AtribuicaoParceiro.acompanhamento_id == Acompanhamento.id
         ).where(AtribuicaoParceiro.parceiro_id == usuario.id)
+    if status_filtro is not None:
+        consulta = consulta.where(Acompanhamento.status == status_filtro)
     return paginar(sessao, consulta.order_by(Acompanhamento.atualizado_em.desc(), Acompanhamento.id.desc()), paginacao)
 
 
 @router.get("/{acompanhamento_id}", response_model=AcompanhamentoSaida)
 def obter_acompanhamento(acompanhamento: Acompanhamento = Depends(obter_acompanhamento_com_acesso_de_parceiro)) -> Acompanhamento:
+    return acompanhamento
+
+
+@router.delete("/{acompanhamento_id}", response_model=MensagemSaida)
+def excluir_acompanhamento(
+    resposta: Response,
+    acompanhamento: Acompanhamento = Depends(obter_acompanhamento_do_medico),
+    sessao: Session = Depends(obter_sessao),
+) -> MensagemSaida:
+    """Apaga o acompanhamento e seus dados, preservando as contas dos participantes."""
+    pendentes = excluir_dados_acompanhamento(sessao, acompanhamento)
+    if pendentes:
+        resposta.status_code = status.HTTP_202_ACCEPTED
+        return MensagemSaida(mensagem=(
+            "Acompanhamento excluído. A remoção de alguns arquivos do disco ainda está pendente. "
+            "Avise o administrador para concluir a limpeza."
+        ))
+    return MensagemSaida(mensagem="Acompanhamento e seus dados excluídos definitivamente. As contas dos usuários foram mantidas.")
+
+
+@router.patch("/{acompanhamento_id}", response_model=AcompanhamentoSaida)
+def editar_acompanhamento(
+    dados: AcompanhamentoEdicao,
+    acompanhamento: Acompanhamento = Depends(obter_acompanhamento_do_medico),
+    sessao: Session = Depends(obter_sessao),
+) -> Acompanhamento:
+    acompanhamento.titulo = dados.titulo
+    acompanhamento.descricao = dados.descricao or None
+    sessao.commit()
     return acompanhamento
 
 

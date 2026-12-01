@@ -88,8 +88,8 @@ export default function Acompanhamento() {
 
       {!editavel && (
         <Alerta tipo="alerta">
-          Este acompanhamento está encerrado e fica disponível apenas para consulta.
-          {ehMedico && ' Reabra o acompanhamento para registrar novas informações.'}
+          Este acompanhamento está inativo e fica disponível apenas para consulta.
+          {ehMedico && ' Ative o acompanhamento para registrar novas informações.'}
         </Alerta>
       )}
 
