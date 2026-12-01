@@ -34,5 +34,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(op.f("ix_etapas_acompanhamento_acompanhamento_id"), table_name="etapas_acompanhamento")
+    # Sem drop_index antes: no MySQL o índice sustenta a chave estrangeira e não pode sair sozinho
+    # (erro 1553). Apagar a tabela já remove os índices dela.
     op.drop_table("etapas_acompanhamento")
