@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import (
@@ -51,6 +51,7 @@ def criar_acompanhamento(
 def listar_acompanhamentos(
     paginacao: Paginacao = Depends(),
     status_filtro: StatusAcompanhamento | None = Query(None, alias="status"),
+    busca: str | None = Query(None, max_length=255, description="Parte do nome do paciente ou título do acompanhamento"),
     # O colaborador não participa dos acompanhamentos
     usuario: Usuario = Depends(exigir_tipo(TipoUsuario.medico, TipoUsuario.paciente, TipoUsuario.parceiro)),
     sessao: Session = Depends(obter_sessao),
@@ -67,6 +68,12 @@ def listar_acompanhamentos(
         ).where(AtribuicaoParceiro.parceiro_id == usuario.id)
     if status_filtro is not None:
         consulta = consulta.where(Acompanhamento.status == status_filtro)
+    termo = busca.strip() if busca else ""
+    if termo:
+        consulta = consulta.where(or_(
+            Acompanhamento.titulo.icontains(termo, autoescape=True),
+            Acompanhamento.paciente.has(Usuario.nome.icontains(termo, autoescape=True)),
+        ))
     return paginar(sessao, consulta.order_by(Acompanhamento.atualizado_em.desc(), Acompanhamento.id.desc()), paginacao)
 
 

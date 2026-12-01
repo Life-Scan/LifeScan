@@ -1,4 +1,4 @@
-import { Lock, LockOpen, Pencil, Plus, Route, Trash2 } from 'lucide-react'
+import { Lock, LockOpen, Pencil, Plus, Route, Search, Trash2, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 
@@ -21,24 +21,30 @@ const SAIDA_JANELA_MS = 220
 export default function Acompanhamentos() {
   const [aviso, setAviso] = useState(null)
   const [editando, setEditando] = useState(null)
+  const [textoBusca, setTextoBusca] = useState('')
+  const [busca, setBusca] = useState('')
+  useEffect(() => {
+    const temporizador = setTimeout(() => setBusca(textoBusca.trim()), 250)
+    return () => clearTimeout(temporizador)
+  }, [textoBusca])
   const { ehMedico, ehParceiro } = useAuth()
   // O modal "Novo acompanhamento" fica na URL (?novo): /acompanhamentos/novo redireciona para cá com ele
   // aberto, e o voltar do navegador fecha o modal
   const [parametros, setParametros] = useSearchParams()
   const situacao = parametros.get('situacao') === 'inativos' ? 'inativos' : 'ativos'
   const status = situacao === 'ativos' ? 'ativo' : 'encerrado'
-  const [paginacao, setPaginacao] = useState({ status, numero: 1 })
-  const pagina = paginacao.status === status ? paginacao.numero : 1
-  const setPagina = (numero) => setPaginacao({ status, numero })
+  const [paginacao, setPaginacao] = useState({ status, busca, numero: 1 })
+  const pagina = paginacao.status === status && paginacao.busca === busca ? paginacao.numero : 1
+  const setPagina = (numero) => setPaginacao({ status, busca, numero })
   const novoAberto = ehMedico && parametros.has('novo')
   const { dados, erro, carregando, atualizar } = useAtualizacaoPeriodica(async () => {
     const [lista, outra] = await Promise.all([
-      obterPagina('/follow-ups', { pagina, status }),
-      obterPagina('/follow-ups', { tamanho: 1, status: status === 'ativo' ? 'encerrado' : 'ativo' }),
+      obterPagina('/follow-ups', { pagina, status, busca }),
+      obterPagina('/follow-ups', { tamanho: 1, status: status === 'ativo' ? 'encerrado' : 'ativo', busca }),
     ])
-    return { ...lista, status, contagens: { [situacao]: lista.total, [situacao === 'ativos' ? 'inativos' : 'ativos']: outra.total } }
-  }, undefined, [pagina, status])
-  const atuais = dados?.status === status ? dados : null
+    return { ...lista, status, busca, contagens: { [situacao]: lista.total, [situacao === 'ativos' ? 'inativos' : 'ativos']: outra.total } }
+  }, undefined, [pagina, status, busca])
+  const atuais = dados?.status === status && dados?.busca === busca ? dados : null
   const acompanhamentos = atuais?.itens
 
   function mudarSituacao(valor) {
@@ -66,7 +72,7 @@ export default function Acompanhamentos() {
     espera.current = setTimeout(() => navegar(`/acompanhamentos/${id}`), SAIDA_JANELA_MS)
   }
 
-  useEffect(() => { if (dados) setPaginacao({ status: dados.status, numero: dados.pagina }) }, [dados?.pagina, dados?.status])
+  useEffect(() => { if (dados) setPaginacao({ status: dados.status, busca: dados.busca, numero: dados.pagina }) }, [dados?.pagina, dados?.status, dados?.busca])
 
   return (
     <div className={cn(estilos.pilha, 'scroll-mt-8 ate-900:scroll-mt-32')}>
@@ -112,7 +118,8 @@ export default function Acompanhamentos() {
         }} />}
       </Modal>
 
-      <div className="flex flex-wrap gap-2 border-b border-borda pb-3" role="tablist" aria-label="Situação dos acompanhamentos">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda pb-3">
+      <div className="flex gap-2" role="tablist" aria-label="Situação dos acompanhamentos">
         {['ativos', 'inativos'].map((valor) => <button
           key={valor} id={`aba-acompanhamentos-${valor}`} type="button" role="tab"
           aria-selected={situacao === valor} aria-controls="lista-acompanhamentos" tabIndex={situacao === valor ? 0 : -1}
@@ -122,6 +129,20 @@ export default function Acompanhamentos() {
           {dados && <span className={estilos.contagem}>{dados.contagens[valor]}</span>}
         </button>)}
       </div>
+      <div role="search" aria-label="Buscar acompanhamentos" className="relative w-full max-w-md">
+        <label className="visualmente-oculto" htmlFor="busca-acompanhamentos">Buscar por nome do paciente ou título do acompanhamento</label>
+        <Search size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-primaria" />
+        <input id="busca-acompanhamentos" type="text" role="searchbox" placeholder="Buscar paciente, doença ou tratamento…" value={textoBusca} maxLength={255}
+          className="pl-10 pr-10" onChange={(evento) => {
+            setTextoBusca(evento.target.value)
+            if (!evento.target.value.trim()) setBusca('')
+          }} />
+        {textoBusca && <button type="button" onClick={() => { setTextoBusca(''); setBusca('') }} aria-label="Limpar busca"
+          className="absolute top-1/2 right-2 inline-flex -translate-y-1/2 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-1 text-texto-suave hover:text-primaria">
+          <X size={16} aria-hidden="true" />
+        </button>}
+      </div>
+      </div>
 
       {aviso && <Alerta tipo={aviso.tipo}>{aviso.mensagem}</Alerta>}
       <ErroCarregamento erro={erro} />
@@ -130,9 +151,9 @@ export default function Acompanhamentos() {
       {acompanhamentos?.length === 0 && (
         <EstadoVazio
           icone={Route}
-          titulo={`Nenhum acompanhamento ${situacao === 'ativos' ? 'ativo' : 'inativo'}`}
+          titulo={busca ? 'Nenhum acompanhamento encontrado' : `Nenhum acompanhamento ${situacao === 'ativos' ? 'ativo' : 'inativo'}`}
         >
-          {situacao === 'inativos' ? 'Os acompanhamentos inativados aparecem nesta aba, com os dados preservados.' : ehMedico ? (
+          {busca ? `Nenhum acompanhamento ${situacao === 'ativos' ? 'ativo' : 'inativo'} corresponde a “${busca}”. Tente outro nome ou título, ou consulte a outra aba.` : situacao === 'inativos' ? 'Os acompanhamentos inativados aparecem nesta aba, com os dados preservados.' : ehMedico ? (
             <>
               Cadastre um paciente no <Link to="/painel">Painel</Link> e abra o acompanhamento dele em &quot;Novo
               acompanhamento&quot;.
