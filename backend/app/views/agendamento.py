@@ -40,11 +40,11 @@ class AgendamentoSaida(SchemaSaida):
 
 
 class PacienteAgendavel(SchemaSaida):
-    """Paciente que já passou pela primeira consulta e pode ter consultas agendadas."""
+    """Paciente ativo, com acompanhamento ativo, que pode ter consultas agendadas."""
 
     id: int
     nome: str
-    email: str
+    email: str | None
 
 
 class AcompanhamentoAgendavel(SchemaSaida):

@@ -76,7 +76,7 @@ export default function FormularioNovoAcompanhamento({ aoCriar, aoCancelar }) {
           <option value="">Selecione…</option>
           {disponiveis.map((paciente) => (
             <option key={paciente.id} value={paciente.id}>
-              {paciente.nome} ({paciente.email})
+              {paciente.email ? `${paciente.nome} (${paciente.email})` : paciente.nome}
             </option>
           ))}
         </select>

@@ -58,7 +58,7 @@ def test_medico_tambem_agenda(cliente, medico, paciente_atendido):
 
 
 def test_paciente_sem_conta_ativada_pode_ser_agendado(cliente, medico, colaborador):
-    """O sistema não depende do paciente: basta ele ter passado pela primeira consulta."""
+    """O sistema não depende do paciente: basta ter acompanhamento ativo."""
     criado = cliente.post(
         "/users", json={"tipo_usuario": "paciente", "nome": "Rita Dias", "email": "rita@email.com"}, headers=medico["headers"]
     ).json()
@@ -68,14 +68,17 @@ def test_paciente_sem_conta_ativada_pode_ser_agendado(cliente, medico, colaborad
     assert _agendar(cliente, colaborador, paciente, 48).status_code == 201
 
 
-def test_paciente_sem_primeira_consulta_nao_pode_ser_agendado(cliente, colaborador, paciente, acompanhamento):
+def test_primeira_consulta_pode_ser_agendada(cliente, colaborador, paciente, acompanhamento):
+    """Ex.: o paciente passou na clínica só para marcar; ainda não há consulta registrada."""
     resposta = _agendar(cliente, colaborador, paciente, 48)
-    assert resposta.status_code == 422
-    assert resposta.json()["detail"] == "Este paciente ainda não passou pela primeira consulta com o médico."
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["paciente"]["id"] == paciente["usuario"]["id"]
 
 
 def test_paciente_sem_acompanhamento_nao_pode_ser_agendado(cliente, colaborador, paciente):
-    assert _agendar(cliente, colaborador, paciente, 48).status_code == 422
+    resposta = _agendar(cliente, colaborador, paciente, 48)
+    assert resposta.status_code == 422
+    assert "não tem acompanhamento ativo" in resposta.json()["detail"]
 
 
 def test_so_pacientes_podem_ser_agendados(cliente, colaborador, parceiro):
@@ -245,14 +248,16 @@ def test_parceiro_nao_acessa_a_agenda(cliente, parceiro):
 
 
 def test_pacientes_agendaveis(cliente, medico, colaborador, paciente_atendido, outro_paciente):
-    # outro_paciente tem acompanhamento mas ainda não teve a primeira consulta
+    # outro_paciente só tem acompanhamento, sem consulta registrada: também entra (primeira consulta)
     criar_acompanhamento(cliente, medico, outro_paciente, "Outro")
     lista = cliente.get("/appointments/patients", headers=colaborador["headers"]).json()
-    assert lista == [{"id": paciente_atendido["usuario"]["id"], "nome": "Carlos Lima", "email": "carlos@email.com"}]
-    assert cliente.get("/appointments/patients", params={"busca": "mar"}, headers=colaborador["headers"]).json() == []
+    assert [p["nome"] for p in lista] == ["Carlos Lima", "Maria Alves"]
+    busca = cliente.get("/appointments/patients", params={"busca": "mar"}, headers=colaborador["headers"]).json()
+    assert [p["nome"] for p in busca] == ["Maria Alves"]
 
     cliente.patch(f"/users/{paciente_atendido['usuario']['id']}", json={"ativo": False}, headers=medico["headers"])
-    assert cliente.get("/appointments/patients", headers=medico["headers"]).json() == []
+    restantes = cliente.get("/appointments/patients", headers=medico["headers"]).json()
+    assert [p["nome"] for p in restantes] == ["Maria Alves"]
 
 
 def test_painel_do_paciente_mostra_as_proximas_consultas(cliente, colaborador, paciente_atendido):

@@ -64,7 +64,7 @@ class UsuarioSaida(SchemaSaida):
     id: int
     tipo_usuario: TipoUsuario
     nome: str
-    email: str
+    email: str | None
     profissao: str | None
     # Verdadeiro logo após entrar com a senha provisória: o frontend leva à troca de senha
     deve_trocar_senha: bool

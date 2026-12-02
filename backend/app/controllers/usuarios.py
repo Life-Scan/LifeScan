@@ -55,9 +55,10 @@ def criar_conta(dados: ContaEntrada, sessao: Session = Depends(obter_sessao)) ->
     """Cria a conta de um paciente, parceiro ou colaborador e envia os dados de acesso por email.
 
     A conta já pode ser usada pelo médico (abrir acompanhamento, registrar consultas...)
-    antes de a pessoa entrar pela primeira vez.
+    antes de a pessoa entrar pela primeira vez. Paciente sem email fica sem acesso ao sistema:
+    o médico registra tudo por ele e, se um dia houver email, envia o acesso pela conta.
     """
-    if sessao.scalar(select(Usuario.id).where(Usuario.email == dados.email)):
+    if dados.email and sessao.scalar(select(Usuario.id).where(Usuario.email == dados.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Já existe uma conta com este email.")
 
     usuario = Usuario(
@@ -66,10 +67,11 @@ def criar_conta(dados: ContaEntrada, sessao: Session = Depends(obter_sessao)) ->
         email=dados.email,
         profissao=dados.profissao,
     )
-    try:
-        enviar_acesso_da_conta(usuario)
-    except ErroEnvioEmail as err:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Falha ao enviar email: {err}") from err
+    if usuario.email:
+        try:
+            enviar_acesso_da_conta(usuario)
+        except ErroEnvioEmail as err:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Falha ao enviar email: {err}") from err
     sessao.add(usuario)
     sessao.commit()
     return _montar_saidas(sessao, [usuario])[0]
@@ -168,6 +170,10 @@ def reenviar_acesso(usuario_id: int, sessao: Session = Depends(obter_sessao)) ->
     usuario = _obter_conta(sessao, usuario_id)
     if not usuario.ativo:
         raise HTTPException(status.HTTP_409_CONFLICT, "Reative a conta antes de reenviar o acesso.")
+    if not usuario.email:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Cadastre o email deste paciente antes de enviar o acesso."
+        )
     try:
         enviar_acesso_da_conta(usuario)
     except ErroEnvioEmail as err:
