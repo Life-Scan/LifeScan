@@ -1,4 +1,4 @@
-import { CircleAlert, Download, Receipt, TrendingUp, Users } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, CircleAlert, Download, Printer, Receipt, TrendingUp, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -46,13 +46,20 @@ export function Relatorios({ versao = 0 }) {
   if (erro && !relatorio) return <ErroCarregamento erro={erro} />
   if (carregando && !relatorio) return <EsqueletoRelatorio />
 
+  const variacao = relatorio.variacao_receita
+  const detalheReceita =
+    variacao === null || variacao === undefined
+      ? 'Sem base no período anterior'
+      : `${variacao > 0 ? '+' : ''}${formatarPercentual(variacao)} sobre período anterior (${formatarMoeda(relatorio.receita_anterior)})`
+
   const indicadores = [
     {
       rotulo: 'Receita total',
       valor: formatarMoeda(relatorio.receita_total),
-      detalhe: `${relatorio.atendimentos} ${relatorio.atendimentos === 1 ? 'atendimento pago' : 'atendimentos pagos'} no período`,
+      detalhe: detalheReceita,
       tom: 'sucesso',
       icone: TrendingUp,
+      variacao,
     },
     {
       rotulo: 'Atendimentos',
@@ -81,6 +88,8 @@ export function Relatorios({ versao = 0 }) {
     ...relatorio.por_procedimento.map((item) => item.valor),
     1,
   )
+  const porPaciente = relatorio.por_paciente ?? []
+  const maiorPaciente = Math.max(...porPaciente.map((item) => item.valor), 1)
 
   function exportar() {
     const linhas = [
@@ -108,7 +117,7 @@ export function Relatorios({ versao = 0 }) {
               {formatarMesAno(relatorio.inicio)} a {formatarMesAno(relatorio.fim)}
             </p>
           </div>
-          <div className={estilos.barraFiltros}>
+          <div className={`${estilos.barraFiltros} print:hidden`}>
             <div className={estilos.filtrosPeriodo} role="group" aria-label="Período do relatório">
               {PERIODOS_RELATORIO.map((item) => (
                 <button
@@ -132,6 +141,15 @@ export function Relatorios({ versao = 0 }) {
               <Download size={14} aria-hidden="true" />
               CSV
             </button>
+            <button
+              type="button"
+              className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+              onClick={() => window.print()}
+              title="Imprimir ou salvar relatório em PDF"
+            >
+              <Printer size={14} aria-hidden="true" />
+              PDF
+            </button>
           </div>
         </div>
 
@@ -149,7 +167,19 @@ export function Relatorios({ versao = 0 }) {
                     <Icone size={17} />
                   </span>
                 </div>
-                <p className={estilos.kpiDetalhe}>{item.detalhe}</p>
+                <p className={estilos.kpiDetalhe}>
+                  {item.variacao !== undefined && item.variacao !== null && item.variacao > 0 && (
+                    <span className={estilos.variacaoAlta}>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </span>
+                  )}
+                  {item.variacao !== undefined && item.variacao !== null && item.variacao < 0 && (
+                    <span className={estilos.variacaoBaixa}>
+                      <ArrowDownRight size={14} aria-hidden="true" />
+                    </span>
+                  )}
+                  <span>{item.detalhe}</span>
+                </p>
               </article>
             )
           })}
@@ -233,6 +263,42 @@ export function Relatorios({ versao = 0 }) {
           )}
         </section>
       </div>
+
+      <section className={ui.cartao} aria-labelledby="titulo-receita-paciente">
+        <div className={ui.cartaoCabecalho}>
+          <div>
+            <h2 id="titulo-receita-paciente">Receita por paciente</h2>
+            <p className={ui.ajuda}>Somente recebimentos pagos no período</p>
+          </div>
+        </div>
+
+        {porPaciente.length === 0 ? (
+          <p className={ui.ajuda}>Nenhum recebimento pago neste período.</p>
+        ) : (
+          <ul className="m-0 grid list-none gap-0 p-0">
+            {porPaciente.map((item) => (
+              <li key={item.paciente.id} className={estilos.linhaRelatorio}>
+                <div className={estilos.legendaBarra}>
+                  <span className="inline-flex min-w-0 items-center gap-2 font-semibold">
+                    <Avatar nome={item.paciente.nome} tipo="paciente" />
+                    <span className="truncate">{item.paciente.nome}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-texto-suave">
+                    <strong className="text-texto">{formatarMoeda(item.valor)}</strong> ·{' '}
+                    {item.quantidade} {item.quantidade === 1 ? 'atendimento' : 'atendimentos'}
+                  </span>
+                </div>
+                <div className={estilos.trilho}>
+                  <div
+                    className={estilos.barra}
+                    style={{ width: `${Math.max((item.valor / maiorPaciente) * 100, 2)}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className={ui.cartao} aria-labelledby="titulo-inadimplencia">
         <div className={ui.cartaoCabecalho}>

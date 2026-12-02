@@ -807,3 +807,17 @@
     cursor: pointer;
   }
 }
+
+@media print {
+  aside {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+}

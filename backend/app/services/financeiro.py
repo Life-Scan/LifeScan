@@ -27,10 +27,12 @@ from app.views.financeiro import (
     RecebimentoAtualizacao,
     RecebimentoEntrada,
     RecebimentoResumo,
+    ReceitaPaciente,
     ReceitaProcedimento,
     RelatorioFinanceiro,
     VisaoFinanceira,
 )
+from app.views.usuario import UsuarioResumo
 
 RECEBIMENTO_NAO_ENCONTRADO = "Recebimento não encontrado."
 PROCEDIMENTO_NAO_ENCONTRADO = "Procedimento não encontrado."
@@ -516,6 +518,21 @@ def montar_relatorio(
         Recebimento.competencia >= inicio_mes,
         Recebimento.competencia <= fim_mes,
     )
+    meses_no_periodo = (fim_mes.year - inicio_mes.year) * 12 + (fim_mes.month - inicio_mes.month) + 1
+    inicio_anterior = _deslocar_mes(inicio_mes, -meses_no_periodo)
+    fim_anterior = _deslocar_mes(inicio_mes, -1)
+    receita_anterior = _soma(
+        sessao,
+        medico,
+        Recebimento.status == StatusRecebimento.pago,
+        Recebimento.competencia >= inicio_anterior,
+        Recebimento.competencia <= fim_anterior,
+    )
+    variacao_receita = (
+        round(float((receita - receita_anterior) / receita_anterior * 100), 1)
+        if receita_anterior > 0
+        else None
+    )
     atendimentos = _contagem(
         sessao,
         medico,
@@ -537,6 +554,25 @@ def montar_relatorio(
         .order_by(func.sum(Recebimento.valor).desc())
     ).all()
 
+    linhas_pacientes = sessao.execute(
+        select(
+            Usuario.id,
+            Usuario.nome,
+            Usuario.email,
+            func.count(Recebimento.id),
+            func.sum(Recebimento.valor),
+        )
+        .join(Recebimento, Recebimento.paciente_id == Usuario.id)
+        .where(
+            Recebimento.medico_id == medico.id,
+            Recebimento.status == StatusRecebimento.pago,
+            Recebimento.competencia >= inicio_mes,
+            Recebimento.competencia <= fim_mes,
+        )
+        .group_by(Usuario.id, Usuario.nome, Usuario.email)
+        .order_by(func.sum(Recebimento.valor).desc(), Usuario.nome)
+    ).all()
+
     inadimplentes = sessao.scalars(
         _recebimentos_do_medico(medico)
         .where(
@@ -551,6 +587,8 @@ def montar_relatorio(
         inicio=inicio_mes,
         fim=fim_mes,
         receita_total=float(receita),
+        receita_anterior=float(receita_anterior),
+        variacao_receita=variacao_receita,
         atendimentos=atendimentos,
         ticket_medio=float(receita / atendimentos) if atendimentos else 0.0,
         inadimplencia=float(inadimplencia),
@@ -560,6 +598,14 @@ def montar_relatorio(
         por_procedimento=[
             ReceitaProcedimento(procedimento=nome, quantidade=int(quantidade), valor=float(total or 0))
             for nome, quantidade, total in linhas
+        ],
+        por_paciente=[
+            ReceitaPaciente(
+                paciente=UsuarioResumo(id=uid, nome=nome, email=email),
+                quantidade=int(quantidade),
+                valor=float(total or 0),
+            )
+            for uid, nome, email, quantidade, total in linhas_pacientes
         ],
         formas=_formas_do_periodo(sessao, medico, inicio_mes, fim_mes),
         inadimplentes=[
