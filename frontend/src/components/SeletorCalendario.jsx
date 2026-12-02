@@ -1,7 +1,7 @@
-/** Seletor customizado de data e hora (Popover Radix) com grade de calendário e colunas de hora/minuto. */
+/** Seletor customizado de data e hora (Popover Radix) com grade de calendário e dropdowns de hora/minuto. */
 import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { Popover } from 'radix-ui'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -93,8 +93,6 @@ export default function SeletorCalendario({
   portalContainer,
 }) {
   const [mesVisivel, setMesVisivel] = useState(() => mesInicialPara(valorIso, min, max))
-  const listaHorasRef = useRef(null)
-  const listaMinutosRef = useRef(null)
 
   const hoje = agoraLocal()
   const minData = min ? min.slice(0, 10) : ''
@@ -107,15 +105,6 @@ export default function SeletorCalendario({
   const dataSelecionada = valorIso ? valorIso.slice(0, 10) : ''
   const horaSelecionada = valorIso && valorIso.includes('T') ? valorIso.slice(11, 13) : ''
   const minutoSelecionado = valorIso && valorIso.includes('T') ? valorIso.slice(14, 16) : ''
-
-  useEffect(() => {
-    if (!aberto || !comHora) return
-    const frame = requestAnimationFrame(() => {
-      listaHorasRef.current?.querySelector('[data-ativo="true"]')?.scrollIntoView({ block: 'center' })
-      listaMinutosRef.current?.querySelector('[data-ativo="true"]')?.scrollIntoView({ block: 'center' })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [aberto, comHora])
 
   function abrirOuFechar(proximo) {
     if (proximo) setMesVisivel(mesInicialPara(valorIso, min, max))
@@ -200,159 +189,146 @@ export default function SeletorCalendario({
             'ease-saida motion-reduce:data-[state=open]:zoom-in-100 motion-reduce:data-[state=closed]:zoom-out-100',
           )}
         >
-          <div className="flex flex-col sm:flex-row">
-            {/* Calendário mensal */}
-            <div className="w-[17.5rem] p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-[0.9rem] font-semibold text-texto">
-                  {MESES[mesVisivel.mes]} {mesVisivel.ano}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => trocarMes(-1)}
-                    aria-label="Mês anterior"
-                    className="inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-texto-suave transition-colors hover:bg-primaria-clara hover:text-primaria-escura"
-                  >
-                    <ChevronLeft size={16} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => trocarMes(1)}
-                    aria-label="Próximo mês"
-                    className="inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-texto-suave transition-colors hover:bg-primaria-clara hover:text-primaria-escura"
-                  >
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="mb-1 grid grid-cols-7 text-center text-[0.72rem] font-semibold text-texto-suave">
-                {DIAS_SEMANA.map((dia, i) => (
-                  <span key={i} className="py-1">
-                    {dia}
-                  </span>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-0.5">
-                {celulas.map((celula) => {
-                  const selecionado = celula.iso === dataSelecionada
-                  const ehHoje = celula.iso === hoje.dataIso
-                  const foraLimites = Boolean((minData && celula.iso < minData) || (maxData && celula.iso > maxData))
-                  return (
-                    <button
-                      key={celula.iso}
-                      type="button"
-                      disabled={foraLimites}
-                      onClick={() => escolherDia(celula.iso)}
-                      aria-label={celula.iso}
-                      aria-pressed={selecionado}
-                      className={cn(
-                        'inline-grid h-8 w-full cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-[0.82rem] font-[inherit] transition-colors',
-                        celula.doMes ? 'text-texto' : 'text-texto-apagado',
-                        !selecionado && !foraLimites && 'hover:bg-primaria-clara hover:text-primaria-escura',
-                        ehHoje && !selecionado && 'ring-1 ring-inset ring-primaria/60 font-semibold text-primaria-escura',
-                        selecionado && 'bg-primaria font-semibold text-white',
-                        foraLimites && 'cursor-not-allowed opacity-35',
-                      )}
-                    >
-                      {celula.dia}
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="mt-2.5 flex items-center justify-between border-t border-borda pt-2">
+          <div className="w-[18.5rem] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[0.9rem] font-semibold text-texto">
+                {MESES[mesVisivel.mes]} {mesVisivel.ano}
+              </span>
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    aoSelecionar('')
-                    aoMudarAberto(false)
-                  }}
-                  className="cursor-pointer rounded-[6px] border-0 bg-transparent px-2 py-1 text-[0.78rem] font-medium text-texto-suave transition-colors hover:bg-superficie-suave hover:text-texto"
+                  onClick={() => trocarMes(-1)}
+                  aria-label="Mês anterior"
+                  className="inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-texto-suave transition-colors hover:bg-primaria-clara hover:text-primaria-escura"
                 >
-                  Limpar
+                  <ChevronLeft size={16} aria-hidden="true" />
                 </button>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={hojeDesabilitado}
-                    onClick={escolherHoje}
-                    className="cursor-pointer rounded-[6px] border-0 bg-transparent px-2 py-1 text-[0.78rem] font-medium text-primaria-escura transition-colors hover:bg-primaria-clara disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Hoje
-                  </button>
-                  {comHora && (
-                    <button
-                      type="button"
-                      onClick={() => aoMudarAberto(false)}
-                      className="cursor-pointer rounded-[6px] border-0 bg-primaria px-2.5 py-1 text-[0.78rem] font-semibold text-white transition-colors hover:bg-primaria-escura"
-                    >
-                      OK
-                    </button>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => trocarMes(1)}
+                  aria-label="Próximo mês"
+                  className="inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-texto-suave transition-colors hover:bg-primaria-clara hover:text-primaria-escura"
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            {/* Colunas de hora e minuto */}
+            <div className="mb-1 grid grid-cols-7 text-center text-[0.72rem] font-semibold text-texto-suave">
+              {DIAS_SEMANA.map((dia, i) => (
+                <span key={i} className="py-1">
+                  {dia}
+                </span>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-0.5">
+              {celulas.map((celula) => {
+                const selecionado = celula.iso === dataSelecionada
+                const ehHoje = celula.iso === hoje.dataIso
+                const foraLimites = Boolean((minData && celula.iso < minData) || (maxData && celula.iso > maxData))
+                return (
+                  <button
+                    key={celula.iso}
+                    type="button"
+                    disabled={foraLimites}
+                    onClick={() => escolherDia(celula.iso)}
+                    aria-label={celula.iso}
+                    aria-pressed={selecionado}
+                    className={cn(
+                      'inline-grid h-8 w-full cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-[0.82rem] font-[inherit] transition-colors',
+                      celula.doMes ? 'text-texto' : 'text-texto-apagado',
+                      !selecionado && !foraLimites && 'hover:bg-primaria-clara hover:text-primaria-escura',
+                      ehHoje && !selecionado && 'ring-1 ring-inset ring-primaria/60 font-semibold text-primaria-escura',
+                      selecionado && 'bg-primaria font-semibold text-white',
+                      foraLimites && 'cursor-not-allowed opacity-35',
+                    )}
+                  >
+                    {celula.dia}
+                  </button>
+                )
+              })}
+            </div>
+
             {comHora && (
-              <div className="flex flex-col border-t border-borda bg-superficie-suave/50 sm:border-t-0 sm:border-l">
-                <div className="flex items-center justify-center gap-1.5 border-b border-borda px-3 py-2 text-[0.78rem] font-semibold text-texto-suave">
-                  <Clock size={13} aria-hidden="true" />
-                  <span>{horaSelecionada && minutoSelecionado ? `${horaSelecionada}:${minutoSelecionado}` : 'Hora'}</span>
-                </div>
-                <div className="flex h-[15.25rem] divide-x divide-borda">
-                  <div ref={listaHorasRef} className="grid w-14 auto-rows-max gap-0.5 overflow-y-auto p-1.5" aria-label="Hora">
-                    {HORAS.map((hh) => {
-                      const ativo = hh === horaSelecionada
-                      const desabilitado = horaDesabilitada(hh)
-                      return (
-                        <button
-                          key={hh}
-                          type="button"
-                          disabled={desabilitado}
-                          data-ativo={ativo || undefined}
-                          onClick={() => escolherHora(hh)}
-                          className={cn(
-                            'cursor-pointer rounded-[6px] border-0 bg-transparent py-1 text-center text-[0.82rem] font-[inherit] tabular-nums transition-colors',
-                            !ativo && !desabilitado && 'text-texto hover:bg-primaria-clara hover:text-primaria-escura',
-                            ativo && 'bg-primaria font-semibold text-white',
-                            desabilitado && 'cursor-not-allowed opacity-35',
-                          )}
-                        >
-                          {hh}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <div ref={listaMinutosRef} className="grid w-14 auto-rows-max gap-0.5 overflow-y-auto p-1.5" aria-label="Minuto">
-                    {MINUTOS.map((mm) => {
-                      const ativo = mm === minutoSelecionado
-                      const desabilitado = minutoDesabilitado(mm)
-                      return (
-                        <button
-                          key={mm}
-                          type="button"
-                          disabled={desabilitado}
-                          data-ativo={ativo || undefined}
-                          onClick={() => escolherMinuto(mm)}
-                          className={cn(
-                            'cursor-pointer rounded-[6px] border-0 bg-transparent py-1 text-center text-[0.82rem] font-[inherit] tabular-nums transition-colors',
-                            !ativo && !desabilitado && 'text-texto hover:bg-primaria-clara hover:text-primaria-escura',
-                            ativo && 'bg-primaria font-semibold text-white',
-                            desabilitado && 'cursor-not-allowed opacity-35',
-                          )}
-                        >
-                          {mm}
-                        </button>
-                      )
-                    })}
-                  </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-borda pt-2.5">
+                <span className="flex items-center gap-1.5 text-[0.8rem] font-medium text-texto-suave">
+                  <Clock size={14} aria-hidden="true" />
+                  Horário
+                </span>
+                <div className="flex items-center gap-1">
+                  <select
+                    aria-label="Hora"
+                    value={horaSelecionada}
+                    onChange={(evento) => escolherHora(evento.target.value)}
+                    className="h-8 cursor-pointer rounded-[6px] border border-borda-forte bg-superficie px-2 text-[0.84rem] font-medium text-texto tabular-nums transition-colors hover:border-texto-suave focus:border-primaria focus:outline-none"
+                  >
+                    {!horaSelecionada && (
+                      <option value="" disabled>
+                        --
+                      </option>
+                    )}
+                    {HORAS.map((hh) => (
+                      <option key={hh} value={hh} disabled={horaDesabilitada(hh)}>
+                        {hh}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="font-semibold text-texto-suave" aria-hidden="true">
+                    :
+                  </span>
+                  <select
+                    aria-label="Minuto"
+                    value={minutoSelecionado}
+                    onChange={(evento) => escolherMinuto(evento.target.value)}
+                    className="h-8 cursor-pointer rounded-[6px] border border-borda-forte bg-superficie px-2 text-[0.84rem] font-medium text-texto tabular-nums transition-colors hover:border-texto-suave focus:border-primaria focus:outline-none"
+                  >
+                    {!minutoSelecionado && (
+                      <option value="" disabled>
+                        --
+                      </option>
+                    )}
+                    {MINUTOS.map((mm) => (
+                      <option key={mm} value={mm} disabled={minutoDesabilitado(mm)}>
+                        {mm}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             )}
+
+            <div className="mt-2.5 flex items-center justify-between border-t border-borda pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  aoSelecionar('')
+                  aoMudarAberto(false)
+                }}
+                className="cursor-pointer rounded-[6px] border-0 bg-transparent px-2 py-1 text-[0.78rem] font-medium text-texto-suave transition-colors hover:bg-superficie-suave hover:text-texto"
+              >
+                Limpar
+              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={hojeDesabilitado}
+                  onClick={escolherHoje}
+                  className="cursor-pointer rounded-[6px] border-0 bg-transparent px-2 py-1 text-[0.78rem] font-medium text-primaria-escura transition-colors hover:bg-primaria-clara disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Hoje
+                </button>
+                {comHora && (
+                  <button
+                    type="button"
+                    onClick={() => aoMudarAberto(false)}
+                    className="cursor-pointer rounded-[6px] border-0 bg-primaria px-2.5 py-1 text-[0.78rem] font-semibold text-white transition-colors hover:bg-primaria-escura"
+                  >
+                    OK
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </Popover.Content>
       </Popover.Portal>
