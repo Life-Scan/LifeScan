@@ -20,7 +20,6 @@ const MESES = [
   'Dezembro',
 ]
 const DIAS_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
-const MINUTOS_RAPIDOS = ['00', '15', '30', '45']
 
 const pad2 = (n) => String(n).padStart(2, '0')
 
@@ -349,26 +348,6 @@ export default function SeletorCalendario({
                       onPasso={passoMinuto}
                     />
                   </div>
-                </div>
-                <div className="mt-2 flex items-center justify-end gap-1 border-t border-borda/70 pt-2">
-                  {MINUTOS_RAPIDOS.map((mm) => {
-                    const ativo = minutoSelecionado === mm
-                    return (
-                      <button
-                        key={mm}
-                        type="button"
-                        onClick={() => escolherMinuto(mm)}
-                        className={cn(
-                          'cursor-pointer rounded-[5px] border-0 px-2 py-0.5 text-[0.74rem] font-medium tabular-nums transition-colors',
-                          ativo
-                            ? 'bg-primaria font-semibold text-white'
-                            : 'bg-superficie text-texto-suave hover:bg-primaria-clara hover:text-primaria-escura',
-                        )}
-                      >
-                        :{mm}
-                      </button>
-                    )
-                  })}
                 </div>
               </div>
             )}
