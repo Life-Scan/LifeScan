@@ -57,12 +57,26 @@ class Configuracoes(BaseSettings):
     # para poder rodará-la/rotacioná-la sem trocar o segredo do JWT.
     chave_fernet_texto: str | None = Field(None, validation_alias="FERNET_KEY")
 
+    # Assistente do médico (Gemini). Sem chave, a rota do assistente responde 503.
+    chave_gemini: str = Field("", validation_alias="GEMINI_API_KEY")
+    modelo_assistente: str = Field("gemini-4-hydrogen", validation_alias="GEMINI_MODEL")
+    # Modelos tentados, na ordem, quando o principal está sobrecarregado ou no limite (separados por vírgula)
+    modelos_reserva_texto: str = Field("", validation_alias="GEMINI_FALLBACK_MODELS")
+    # Fuso usado quando o navegador não informa o dele
+    fuso_padrao: str = Field("America/Sao_Paulo", validation_alias="APP_TIMEZONE")
+
     @property
     def chave_fernet(self) -> bytes:
         if self.chave_fernet_texto:
             return self.chave_fernet_texto.encode()
         derivada = hashlib.sha256(self.segredo_jwt.encode("utf-8")).digest()
         return base64.urlsafe_b64encode(derivada)
+
+    @property
+    def modelos_assistente(self) -> list[str]:
+        """Modelo principal seguido dos reservas, sem repetir."""
+        reservas = [m.strip() for m in self.modelos_reserva_texto.split(",") if m.strip()]
+        return list(dict.fromkeys([self.modelo_assistente, *reservas]))
 
     @property
     def origens_cors(self) -> list[str]:

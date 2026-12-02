@@ -20,6 +20,11 @@ onnxruntime>=1.20
 pymupdf>=1.24
 python-docx>=1.1
 
+# Assistente do médico (Gemini; no protótipo, plano grátis e só dados fictícios)
+google-genai>=3.6,<4
+# Fusos horários no Windows (zoneinfo)
+tzdata>=2024.1
+
 # testes
 pytest>=8.2
 httpx>=0.27
