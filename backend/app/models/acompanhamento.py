@@ -44,3 +44,16 @@ class Acompanhamento(Base):
     @property
     def encerrado(self) -> bool:
         return self.status == StatusAcompanhamento.encerrado
+
+
+class EtapaAcompanhamento(Base):
+    """Etapa configurável da linha de progresso de um acompanhamento."""
+
+    __tablename__ = "etapas_acompanhamento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    acompanhamento_id: Mapped[int] = mapped_column(ForeignKey("acompanhamentos.id"), index=True)
+    titulo: Mapped[str] = mapped_column(String(80))
+    ordem: Mapped[int] = mapped_column(default=1)
+    concluida: Mapped[bool] = mapped_column(default=False)
+    atual: Mapped[bool] = mapped_column(default=False)

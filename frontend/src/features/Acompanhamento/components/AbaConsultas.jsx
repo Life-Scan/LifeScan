@@ -1,9 +1,10 @@
-import { Plus, Stethoscope } from 'lucide-react'
+import { Pencil, Plus, Stethoscope, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { mensagemDeErro } from '@/services/api/cliente'
-import { registrarConsulta } from '@/services/data/consultas'
+import { editarConsulta, excluirConsulta, registrarConsulta } from '@/services/data/consultas'
 import { CampoDataHora } from '@/components/CamposMascarados'
+import { useConfirmar } from '@/components/Confirmacao'
 import ListaSuave from '@/components/ListaSuave'
 import Modal from '@/components/Modal'
 import { Alerta, EstadoVazio, Etiqueta, IconeTipo, estilos as ui } from '@/components/ui'
@@ -19,7 +20,30 @@ import { estilos } from './estilosAcompanhamento'
 const prescricaoVazia = () => ({ descricao: '', dosagem: '', instrucoes: '' })
 
 export default function AbaConsultas({ consultas, acompanhamento, ehMedico, editavel, atualizar }) {
-  const [formularioAberto, setFormularioAberto] = useState(false)
+  const confirmar = useConfirmar()
+  const [modalConsulta, setModalConsulta] = useState(null) // null | { modo: 'criar' } | { modo: 'editar', consulta }
+  const [excluindoId, setExcluindoId] = useState(null)
+  const [erroLista, setErroLista] = useState('')
+
+  async function remover(consulta) {
+    const ok = await confirmar({
+      titulo: 'Excluir consulta',
+      mensagem: `Excluir o registro de ${ROTULOS_TIPO_CONSULTA[consulta.tipo]} de ${formatarDataHora(consulta.data)} e suas prescrições?`,
+      rotuloConfirmar: 'Excluir',
+      perigoso: true,
+    })
+    if (!ok) return
+    setErroLista('')
+    setExcluindoId(consulta.id)
+    try {
+      await excluirConsulta(acompanhamento.id, consulta.id)
+      await atualizar()
+    } catch (erro) {
+      setErroLista(mensagemDeErro(erro))
+    } finally {
+      setExcluindoId(null)
+    }
+  }
 
   return (
     <div className={estilos.pilha}>
@@ -31,7 +55,7 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
           Consultas e retornos
         </h2>
         {ehMedico && editavel && (
-          <button type="button" className={ui.botao} onClick={() => setFormularioAberto(true)}>
+          <button type="button" className={ui.botao} onClick={() => setModalConsulta({ modo: 'criar' })}>
             <Plus size={16} aria-hidden="true" />
             Registrar consulta
           </button>
@@ -39,21 +63,27 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
       </div>
 
       <Modal
-        aberto={formularioAberto}
-        aoFechar={() => setFormularioAberto(false)}
+        aberto={modalConsulta !== null}
+        aoFechar={() => setModalConsulta(null)}
         icone={Stethoscope}
-        titulo="Registrar consulta"
+        titulo={modalConsulta?.modo === 'editar' ? 'Editar consulta' : 'Registrar consulta'}
         largura="grande"
       >
-        <FormularioConsulta
-          acompanhamentoId={acompanhamento.id}
-          aoConcluir={async () => {
-            setFormularioAberto(false)
-            await atualizar()
-          }}
-          aoCancelar={() => setFormularioAberto(false)}
-        />
+        {modalConsulta && (
+          <FormularioConsulta
+            key={modalConsulta.modo === 'editar' ? `editar-${modalConsulta.consulta.id}` : 'criar'}
+            acompanhamentoId={acompanhamento.id}
+            consultaInicial={modalConsulta.consulta}
+            aoConcluir={async () => {
+              setModalConsulta(null)
+              await atualizar()
+            }}
+            aoCancelar={() => setModalConsulta(null)}
+          />
+        )}
       </Modal>
+
+      <Alerta tipo="erro">{erroLista}</Alerta>
 
       {consultas.length === 0 ? (
         <EstadoVazio icone={Stethoscope} titulo="Nenhuma consulta registrada">
@@ -64,10 +94,34 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
           {consultas.map((consulta) => (
             <li key={consulta.id} className={ui.itemListaConsulta}>
               <div className={ui.cabecalhoItem}>
-                <strong>{formatarDataHora(consulta.data)}</strong>
-                <Etiqueta variante={consulta.tipo === 'retorno' ? 'info' : 'primaria'}>
-                  {ROTULOS_TIPO_CONSULTA[consulta.tipo]}
-                </Etiqueta>
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>{formatarDataHora(consulta.data)}</strong>
+                  <Etiqueta variante={consulta.tipo === 'retorno' ? 'info' : 'primaria'}>
+                    {ROTULOS_TIPO_CONSULTA[consulta.tipo]}
+                  </Etiqueta>
+                </div>
+                {ehMedico && editavel && (
+                  <div className={ui.acoes}>
+                    <button
+                      type="button"
+                      className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+                      onClick={() => setModalConsulta({ modo: 'editar', consulta })}
+                      disabled={excluindoId === consulta.id}
+                    >
+                      <Pencil size={13} aria-hidden="true" />
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className={cn(ui.botaoPerigo, ui.botaoPequeno)}
+                      onClick={() => remover(consulta)}
+                      disabled={excluindoId === consulta.id}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      {excluindoId === consulta.id ? 'Excluindo…' : 'Excluir'}
+                    </button>
+                  </div>
+                )}
               </div>
               {consulta.anotacoes && <p className={estilos.texto}>{consulta.anotacoes}</p>}
               {consulta.prescricoes.length > 0 && (
@@ -92,11 +146,22 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
   )
 }
 
-function FormularioConsulta({ acompanhamentoId, aoConcluir, aoCancelar }) {
-  const [tipo, setTipo] = useState('consulta')
-  const [data, setData] = useState(() => paraCampoDataHora(new Date()))
-  const [anotacoes, setAnotacoes] = useState('')
-  const [prescricoes, setPrescricoes] = useState([])
+function FormularioConsulta({ acompanhamentoId, consultaInicial, aoConcluir, aoCancelar }) {
+  const editando = Boolean(consultaInicial)
+  const [tipo, setTipo] = useState(consultaInicial?.tipo ?? 'consulta')
+  const [data, setData] = useState(() =>
+    consultaInicial ? paraCampoDataHora(new Date(consultaInicial.data)) : paraCampoDataHora(new Date()),
+  )
+  const [anotacoes, setAnotacoes] = useState(consultaInicial?.anotacoes ?? '')
+  const [prescricoes, setPrescricoes] = useState(() =>
+    consultaInicial?.prescricoes?.length
+      ? consultaInicial.prescricoes.map((p) => ({
+          descricao: p.descricao,
+          dosagem: p.dosagem ?? '',
+          instrucoes: p.instrucoes ?? '',
+        }))
+      : [],
+  )
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -107,19 +172,24 @@ function FormularioConsulta({ acompanhamentoId, aoConcluir, aoCancelar }) {
     evento.preventDefault()
     setErro('')
     setEnviando(true)
+    const payload = {
+      tipo,
+      data: campoDataHoraParaIso(data),
+      anotacoes: anotacoes.trim() || null,
+      prescricoes: prescricoes
+        .filter((p) => p.descricao.trim())
+        .map((p) => ({
+          descricao: p.descricao.trim(),
+          dosagem: p.dosagem.trim() || null,
+          instrucoes: p.instrucoes.trim() || null,
+        })),
+    }
     try {
-      await registrarConsulta(acompanhamentoId, {
-        tipo,
-        data: campoDataHoraParaIso(data),
-        anotacoes: anotacoes.trim() || null,
-        prescricoes: prescricoes
-          .filter((p) => p.descricao.trim())
-          .map((p) => ({
-            descricao: p.descricao.trim(),
-            dosagem: p.dosagem.trim() || null,
-            instrucoes: p.instrucoes.trim() || null,
-          })),
-      })
+      if (editando) {
+        await editarConsulta(acompanhamentoId, consultaInicial.id, payload)
+      } else {
+        await registrarConsulta(acompanhamentoId, payload)
+      }
       await aoConcluir()
     } catch (erroEnvio) {
       setErro(mensagemDeErro(erroEnvio))
@@ -157,23 +227,27 @@ function FormularioConsulta({ acompanhamentoId, aoConcluir, aoCancelar }) {
         <legend>Prescrições</legend>
         {prescricoes.length === 0 && <p className={ui.ajuda}>Nenhuma prescrição adicionada.</p>}
         {prescricoes.map((prescricao, indice) => (
-          <div key={indice} className={cn(estilos.linhaPrescricao, 'animate-entrar')}>
+          <div key={indice} className={estilos.linhaPrescricao}>
             <div>
               <label htmlFor={`presc-desc-${indice}`}>Medicamento / orientação</label>
               <input
                 id={`presc-desc-${indice}`}
                 value={prescricao.descricao}
                 onChange={(e) => alterarPrescricao(indice, 'descricao', e.target.value)}
+                placeholder="Ex.: Losartana 50 mg"
                 required
                 minLength={2}
+                maxLength={255}
               />
             </div>
             <div>
-              <label htmlFor={`presc-dose-${indice}`}>Dosagem</label>
+              <label htmlFor={`presc-dos-${indice}`}>Dosagem</label>
               <input
-                id={`presc-dose-${indice}`}
+                id={`presc-dos-${indice}`}
                 value={prescricao.dosagem}
                 onChange={(e) => alterarPrescricao(indice, 'dosagem', e.target.value)}
+                placeholder="1 comp/dia"
+                maxLength={120}
               />
             </div>
             <div>
@@ -182,13 +256,13 @@ function FormularioConsulta({ acompanhamentoId, aoConcluir, aoCancelar }) {
                 id={`presc-inst-${indice}`}
                 value={prescricao.instrucoes}
                 onChange={(e) => alterarPrescricao(indice, 'instrucoes', e.target.value)}
+                placeholder="Pela manhã"
               />
             </div>
             <button
               type="button"
               className={cn(ui.botaoPerigo, ui.botaoPequeno)}
               onClick={() => setPrescricoes((atuais) => atuais.filter((_, i) => i !== indice))}
-              aria-label={`Remover prescrição ${indice + 1}`}
             >
               Remover
             </button>
@@ -199,14 +273,13 @@ function FormularioConsulta({ acompanhamentoId, aoConcluir, aoCancelar }) {
           className={cn(ui.botaoSecundario, ui.botaoPequeno)}
           onClick={() => setPrescricoes((atuais) => [...atuais, prescricaoVazia()])}
         >
-          <Plus size={14} aria-hidden="true" />
-          Adicionar prescrição
+          + Adicionar prescrição
         </button>
       </fieldset>
 
       <div className={ui.acoes}>
         <button type="submit" className={ui.botao} disabled={enviando}>
-          {enviando ? 'Salvando…' : 'Salvar consulta'}
+          {enviando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Salvar consulta'}
         </button>
         <button type="button" className={ui.botaoSecundario} onClick={aoCancelar} disabled={enviando}>
           Cancelar

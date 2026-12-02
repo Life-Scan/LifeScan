@@ -1,24 +1,63 @@
-import { ArrowLeft, Check } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Check, Pencil, Plus, Settings2, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { mensagemDeErro } from '@/services/api/cliente'
-import { alterarPasso } from '@/services/data/acompanhamentos'
+import { adicionarEtapa, editarEtapa, excluirEtapa, listarEtapas } from '@/services/data/acompanhamentos'
+import { useConfirmar } from '@/components/Confirmacao'
+import Modal from '@/components/Modal'
 import { Alerta, Avatar, Etiqueta, Faixa, estilos as ui } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { PASSOS, ROTULOS_PASSO, formatarData } from '@/utils/formatacao'
 import { estilos, passo as estilosPasso } from './estilosAcompanhamento'
 
+function etapasPadraoDoAcompanhamento(acompanhamento) {
+  const indiceAtual = PASSOS.indexOf(acompanhamento.passo_atual)
+  return PASSOS.map((chave, indice) => ({
+    id: chave,
+    titulo: ROTULOS_PASSO[chave],
+    ordem: indice + 1,
+    concluida: indice < indiceAtual,
+    atual: indice === indiceAtual,
+    temporaria: true,
+  }))
+}
+
 export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehParceiro, editavel, atualizar }) {
+  const [etapas, setEtapas] = useState(() => etapasPadraoDoAcompanhamento(acompanhamento))
+  const [modalAberto, setModalAberto] = useState(false)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const ativo = acompanhamento.status === 'ativo'
+
+  const carregarEtapas = useCallback(async () => {
+    try {
+      const lista = await listarEtapas(acompanhamento.id)
+      setEtapas(lista)
+    } catch {
+      // mantém fallback visual caso a listagem falhe
+    }
+  }, [acompanhamento.id])
+
+  useEffect(() => {
+    let ativo = true
+    listarEtapas(acompanhamento.id)
+      .then((lista) => {
+        if (ativo) setEtapas(lista)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [acompanhamento.id])
 
   async function executar(acao) {
     setErro('')
     setOcupado(true)
     try {
-      await acao()
+      const resultado = await acao()
+      if (Array.isArray(resultado)) setEtapas(resultado)
+      else await carregarEtapas()
       await atualizar()
     } catch (erroAcao) {
       setErro(mensagemDeErro(erroAcao))
@@ -27,13 +66,12 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
     }
   }
 
-  function mudarPasso(passo) {
-    if (passo === acompanhamento.passo_atual) return
-    executar(() => alterarPasso(acompanhamento.id, passo))
+  function mudarEtapa(etapa) {
+    if (etapa.atual || etapa.temporaria) return
+    executar(() => editarEtapa(acompanhamento.id, etapa.id, { atual: true }))
   }
 
   const podeMudarPasso = ehMedico && editavel
-  const indiceAtual = PASSOS.indexOf(acompanhamento.passo_atual)
 
   return (
     <>
@@ -72,38 +110,35 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
         <div className={estilos.passoLinha}>
           <span className={estilos.rotuloPasso}>Passo atual</span>
           <ol className={estilos.passos}>
-            {PASSOS.map((passo, indice) => {
-              const concluido = indice < indiceAtual
-              const atual = indice === indiceAtual
-              const estado = atual ? 'atual' : concluido ? 'concluido' : 'pendente'
-              // Traço antes da etapa (menos na primeira): verde se a etapa anterior já foi concluída
+            {etapas.map((etapa, indice) => {
+              const estado = etapa.atual ? 'atual' : etapa.concluida ? 'concluido' : 'pendente'
               const traco =
                 indice === 0
                   ? ''
-                  : `${estilosPasso.traco} ${indice <= indiceAtual ? estilosPasso.tracoCor.feito : estilosPasso.tracoCor.pendente}`
+                  : `${estilosPasso.traco} ${etapa.atual || etapa.concluida ? estilosPasso.tracoCor.feito : estilosPasso.tracoCor.pendente}`
               const conteudo = (
                 <>
                   <span className={estilosPasso.numero[estado]}>
-                    {concluido ? <Check size={12} strokeWidth={3} aria-hidden="true" className="animate-in fade-in zoom-in-75 duration-200" /> : indice + 1}
+                    {etapa.concluida ? <Check size={12} strokeWidth={3} aria-hidden="true" className="animate-in fade-in zoom-in-75 duration-200" /> : indice + 1}
                   </span>
-                  {ROTULOS_PASSO[passo]}
+                  {etapa.titulo}
                 </>
               )
               return (
-                <li key={passo} className={`${estilosPasso.item} ${traco}`}>
+                <li key={etapa.id} className={`${estilosPasso.item} ${traco}`}>
                   {podeMudarPasso ? (
                     <button
                       type="button"
                       className={`${estilosPasso.botao[estado]} ${estilosPasso.clicavel[estado]}`}
-                      onClick={() => mudarPasso(passo)}
+                      onClick={() => mudarEtapa(etapa)}
                       disabled={ocupado}
-                      aria-current={atual ? 'step' : undefined}
-                      title={atual ? 'Passo atual' : `Mudar para ${ROTULOS_PASSO[passo]}`}
+                      aria-current={etapa.atual ? 'step' : undefined}
+                      title={etapa.atual ? 'Etapa atual' : `Mudar para ${etapa.titulo}`}
                     >
                       {conteudo}
                     </button>
                   ) : (
-                    <span className={estilosPasso.botao[estado]} aria-current={atual ? 'step' : undefined}>
+                    <span className={estilosPasso.botao[estado]} aria-current={etapa.atual ? 'step' : undefined}>
                       {conteudo}
                     </span>
                   )}
@@ -111,10 +146,184 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
               )
             })}
           </ol>
-          {podeMudarPasso && <span className={ui.ajuda}>Clique em uma etapa para alterar.</span>}
+          {podeMudarPasso && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <span className={ui.ajuda}>Clique em uma etapa para alterar.</span>
+              <button
+                type="button"
+                className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+                onClick={() => setModalAberto(true)}
+              >
+                <Settings2 size={14} aria-hidden="true" />
+                Gerenciar etapas
+              </button>
+            </div>
+          )}
         </div>
         <Alerta tipo="erro">{erro}</Alerta>
       </div>
+
+      <Modal
+        aberto={modalAberto}
+        aoFechar={() => setModalAberto(false)}
+        icone={Settings2}
+        titulo="Gerenciar etapas"
+        descricao="Adicione, renomeie ou exclua etapas deste acompanhamento."
+      >
+        <GerenciadorEtapas
+          acompanhamentoId={acompanhamento.id}
+          etapas={etapas}
+          aoAtualizar={(lista) => {
+            setEtapas(lista)
+            atualizar()
+          }}
+        />
+      </Modal>
     </>
+  )
+}
+
+function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar }) {
+  const confirmar = useConfirmar()
+  const [novaEtapa, setNovaEtapa] = useState('')
+  const [editandoId, setEditandoId] = useState(null)
+  const [tituloEditado, setTituloEditado] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+
+  async function adicionar(evento) {
+    evento.preventDefault()
+    const titulo = novaEtapa.trim()
+    if (!titulo) return
+    setErro('')
+    setOcupado(true)
+    try {
+      const criada = await adicionarEtapa(acompanhamentoId, titulo)
+      setNovaEtapa('')
+      aoAtualizar([...etapas, criada])
+    } catch (erroEnvio) {
+      setErro(mensagemDeErro(erroEnvio))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  async function salvarEdicao(evento, etapaId) {
+    evento.preventDefault()
+    const titulo = tituloEditado.trim()
+    if (!titulo) return
+    setErro('')
+    setOcupado(true)
+    try {
+      const lista = await editarEtapa(acompanhamentoId, etapaId, { titulo })
+      setEditandoId(null)
+      aoAtualizar(lista)
+    } catch (erroEnvio) {
+      setErro(mensagemDeErro(erroEnvio))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  async function excluir(etapa) {
+    const ok = await confirmar({
+      titulo: 'Excluir etapa',
+      mensagem: `Remover a etapa "${etapa.titulo}" deste acompanhamento?`,
+      rotuloConfirmar: 'Excluir',
+      perigoso: true,
+    })
+    if (!ok) return
+    setErro('')
+    setOcupado(true)
+    try {
+      const lista = await excluirEtapa(acompanhamentoId, etapa.id)
+      if (editandoId === etapa.id) setEditandoId(null)
+      aoAtualizar(lista)
+    } catch (erroEnvio) {
+      setErro(mensagemDeErro(erroEnvio))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <div className={ui.formulario}>
+      <Alerta tipo="erro">{erro}</Alerta>
+      <ul className={ui.lista}>
+        {etapas.map((etapa, indice) => (
+          <li key={etapa.id} className={ui.itemLista}>
+            {editandoId === etapa.id ? (
+              <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => salvarEdicao(e, etapa.id)}>
+                <input
+                  value={tituloEditado}
+                  onChange={(e) => setTituloEditado(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  className="min-w-[160px] flex-1"
+                />
+                <button type="submit" className={cn(ui.botao, ui.botaoPequeno)} disabled={ocupado}>
+                  Salvar
+                </button>
+                <button type="button" className={cn(ui.botaoSecundario, ui.botaoPequeno)} onClick={() => setEditandoId(null)} disabled={ocupado}>
+                  Cancelar
+                </button>
+              </form>
+            ) : (
+              <div className={ui.linhaComAcoes}>
+                <div className="flex items-center gap-2">
+                  <span className={ui.ajuda}>{indice + 1}.</span>
+                  <strong>{etapa.titulo}</strong>
+                  {etapa.atual && <Etiqueta variante="primaria">Atual</Etiqueta>}
+                </div>
+                <div className={ui.acoes}>
+                  <button
+                    type="button"
+                    className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+                    onClick={() => {
+                      setEditandoId(etapa.id)
+                      setTituloEditado(etapa.titulo)
+                    }}
+                    disabled={ocupado}
+                  >
+                    <Pencil size={13} aria-hidden="true" />
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(ui.botaoPerigo, ui.botaoPequeno)}
+                    onClick={() => excluir(etapa)}
+                    disabled={ocupado || etapas.length <= 1}
+                    title={etapas.length <= 1 ? 'É necessário manter ao menos uma etapa' : 'Excluir etapa'}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    Excluir
+                  </button>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <form className="flex flex-wrap items-end gap-2 border-t border-borda pt-3" onSubmit={adicionar}>
+        <div className="min-w-[180px] flex-1">
+          <label htmlFor="nova-etapa-titulo">Nova etapa</label>
+          <input
+            id="nova-etapa-titulo"
+            placeholder="Ex.: Avaliação física"
+            value={novaEtapa}
+            onChange={(e) => setNovaEtapa(e.target.value)}
+            required
+            minLength={2}
+            maxLength={80}
+          />
+        </div>
+        <button type="submit" className={ui.botao} disabled={ocupado}>
+          <Plus size={16} aria-hidden="true" />
+          Adicionar etapa
+        </button>
+      </form>
+    </div>
   )
 }
