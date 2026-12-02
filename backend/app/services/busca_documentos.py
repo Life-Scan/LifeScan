@@ -17,6 +17,7 @@ from app.db.base import agora_utc
 from app.models.documento import Documento
 from app.services.armazenamento import caminho_do_arquivo, extrair_extensao
 from app.services.extracao_texto import (
+    VERSAO_EXTRACAO,
     ErroArquivoInvalido,
     ErroComponenteIndisponivel,
     ErroFormatoNaoSuportado,
@@ -45,7 +46,13 @@ def _ler_cache(documento: Documento) -> ResultadoExtracao | None:
     if not documento.extracao_texto or documento.extracao_texto_em is None:
         return None
     try:
-        return ResultadoExtracao(**json.loads(documento.extracao_texto))
+        dados = json.loads(documento.extracao_texto)
+        if not isinstance(dados, dict):
+            raise ValueError("Cache de extração não é um objeto.")
+        # Cache gravado por uma versão antiga do extrator é lido de novo.
+        if dados.pop("versao", 1) != VERSAO_EXTRACAO:
+            return None
+        return ResultadoExtracao(**dados)
     except (TypeError, ValueError, json.JSONDecodeError):
         logger.warning(
             "Cache de extração inválido no documento %s; extraindo de novo.", documento.id
@@ -54,7 +61,9 @@ def _ler_cache(documento: Documento) -> ResultadoExtracao | None:
 
 
 def _gravar_cache(documento: Documento, resultado: ResultadoExtracao) -> None:
-    documento.extracao_texto = json.dumps(asdict(resultado), ensure_ascii=False)
+    dados = asdict(resultado)
+    dados["versao"] = VERSAO_EXTRACAO
+    documento.extracao_texto = json.dumps(dados, ensure_ascii=False)
     documento.extracao_texto_em = agora_utc()
 
 
