@@ -109,7 +109,18 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
       <div className={`${ui.cartao} ${estilos.passoCartao} animate-entrar`}>
         <div className={estilos.passoLinha}>
           <span className={estilos.rotuloPasso}>Passo atual</span>
-          <ol className={estilos.passos}>
+          {podeMudarPasso && (
+            <button
+              type="button"
+              className={cn(ui.botaoSecundario, ui.botaoPequeno, 'shrink-0')}
+              onClick={() => setModalAberto(true)}
+            >
+              <Settings2 size={14} aria-hidden="true" />
+              Gerenciar etapas
+            </button>
+          )}
+        </div>
+          <ol className={estilos.passos} aria-label="Etapas do acompanhamento">
             {etapas.map((etapa, indice) => {
               const estado = etapa.atual ? 'atual' : etapa.concluida ? 'concluido' : 'pendente'
               const traco =
@@ -146,20 +157,6 @@ export default function CabecalhoAcompanhamento({ acompanhamento, ehMedico, ehPa
               )
             })}
           </ol>
-          {podeMudarPasso && (
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <span className={ui.ajuda}>Clique em uma etapa para alterar.</span>
-              <button
-                type="button"
-                className={cn(ui.botaoSecundario, ui.botaoPequeno)}
-                onClick={() => setModalAberto(true)}
-              >
-                <Settings2 size={14} aria-hidden="true" />
-                Gerenciar etapas
-              </button>
-            </div>
-          )}
-        </div>
         <Alerta tipo="erro">{erro}</Alerta>
       </div>
 
@@ -230,7 +227,7 @@ function GerenciadorEtapas({ acompanhamentoId, etapas, aoAtualizar }) {
       titulo: 'Excluir etapa',
       mensagem: `Remover a etapa "${etapa.titulo}" deste acompanhamento?`,
       rotuloConfirmar: 'Excluir',
-      perigoso: true,
+      perigo: true,
     })
     if (!ok) return
     setErro('')
