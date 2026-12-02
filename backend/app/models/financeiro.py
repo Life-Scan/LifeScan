@@ -100,6 +100,7 @@ class Recebimento(Base):
     forma_pagamento: Mapped[FormaPagamento | None] = mapped_column(coluna_enum(FormaPagamento, "forma_pagamento"))
     pago_em: Mapped[date | None] = mapped_column(Date)
     observacao: Mapped[str | None] = mapped_column(String(255))
+    motivo_cancelamento: Mapped[str | None] = mapped_column(String(255))
     criado_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     criado_em: Mapped[datetime] = mapped_column(DataHora, default=agora_utc)
     atualizado_em: Mapped[datetime] = mapped_column(DataHora, default=agora_utc, onupdate=agora_utc)

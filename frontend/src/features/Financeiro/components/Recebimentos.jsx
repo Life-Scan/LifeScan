@@ -1,10 +1,8 @@
-import { CircleX, Search, Wallet } from 'lucide-react'
+import { CircleX, Pencil, Search, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import Paginacao from '../../../components/Paginacao'
-import { useConfirmar } from '../../../components/Confirmacao'
 import {
-  Alerta,
   Avatar,
   BlocoEsqueleto,
   ErroCarregamento,
@@ -14,15 +12,19 @@ import {
 } from '../../../components/ui'
 import { cn } from '@/lib/utils'
 import { useAtualizacaoPeriodica } from '../../../hooks/useAtualizacaoPeriodica'
-import { mensagemDeErro } from '../../../services/api/cliente'
-import {
-  cancelarRecebimento,
-  listarRecebimentos,
-} from '../../../services/data/financeiro'
+import { listarRecebimentos } from '../../../services/data/financeiro'
 import { formatarDataSemHora, formatarMesAno, formatarMoeda } from '../../../utils/formatacao'
 import { estilos } from '../estilosFinanceiro'
-import { FILTROS_RECEBIMENTOS, intervaloDoPeriodo, ROTULOS_FORMA, SITUACOES } from '../utils'
+import {
+  FILTROS_RECEBIMENTOS,
+  FORMAS_PAGAMENTO,
+  intervaloDoPeriodo,
+  ROTULOS_FORMA,
+  SITUACOES,
+} from '../utils'
+import { ModalCancelamento } from './ModalCancelamento'
 import { ModalPagamento } from './ModalPagamento'
+import { ModalRecebimento } from './ModalRecebimento'
 
 const PERIODOS = [
   { id: '', rotulo: 'Todos os períodos' },
@@ -37,10 +39,11 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState(filtroInicial)
   const [periodo, setPeriodo] = useState('')
+  const [forma, setForma] = useState('')
   const [pagina, setPagina] = useState(1)
   const [pagamento, setPagamento] = useState(null)
-  const [erroAcao, setErroAcao] = useState('')
-  const confirmar = useConfirmar()
+  const [edicao, setEdicao] = useState(null)
+  const [cancelamento, setCancelamento] = useState(null)
 
   useEffect(() => {
     const temporizador = setTimeout(() => {
@@ -57,11 +60,12 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
       listarRecebimentos({
         pagina,
         ...(filtro ? { situacao: filtro } : {}),
+        ...(forma ? { forma_pagamento: forma } : {}),
         ...(busca ? { busca } : {}),
         ...(intervalo ? intervalo : {}),
       }),
     undefined,
-    [filtro, busca, periodo, pagina, versao],
+    [filtro, forma, busca, periodo, pagina, versao],
     true,
   )
 
@@ -70,29 +74,16 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
     setBusca('')
     setFiltro('')
     setPeriodo('')
+    setForma('')
     setPagina(1)
   }
 
-  async function cancelar(item) {
-    setErroAcao('')
-    const resposta = await confirmar({
-      titulo: 'Cancelar recebimento?',
-      mensagem: `O lançamento de ${item.paciente.nome} (${formatarMoeda(item.valor)}) sai das contas a receber e do relatório. Esta ação não pode ser desfeita.`,
-      rotuloConfirmar: 'Cancelar lançamento',
-      rotuloCancelar: 'Voltar',
-      perigo: true,
-    })
-    if (!resposta) return
-    try {
-      await cancelarRecebimento(item.id)
-      atualizar()
-      aoAtualizar?.()
-    } catch (erroCancelamento) {
-      setErroAcao(mensagemDeErro(erroCancelamento))
-    }
+  function aoConcluirAcao() {
+    atualizar()
+    aoAtualizar?.()
   }
 
-  const temFiltro = Boolean(busca) || Boolean(filtro) || Boolean(periodo)
+  const temFiltro = Boolean(busca) || Boolean(filtro) || Boolean(periodo) || Boolean(forma)
 
   return (
     <section className={ui.cartao} aria-labelledby="titulo-recebimentos">
@@ -105,6 +96,26 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
           </p>
         </div>
         <div className={estilos.barraFiltros}>
+          <label className="visualmente-oculto" htmlFor="forma-recebimentos">
+            Forma de pagamento
+          </label>
+          <select
+            id="forma-recebimentos"
+            className={estilos.periodo}
+            value={forma}
+            onChange={(evento) => {
+              setForma(evento.target.value)
+              setPagina(1)
+            }}
+          >
+            <option value="">Todas as formas</option>
+            {FORMAS_PAGAMENTO.map((item) => (
+              <option key={item} value={item}>
+                {ROTULOS_FORMA[item]}
+              </option>
+            ))}
+          </select>
+
           <label className="visualmente-oculto" htmlFor="periodo-recebimentos">
             Período
           </label>
@@ -164,8 +175,6 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
         </div>
       </div>
 
-      <Alerta tipo="erro">{erroAcao}</Alerta>
-
       {erro && !dados ? (
         <ErroCarregamento erro={erro} />
       ) : carregando && !dados ? (
@@ -222,6 +231,11 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
                       </td>
                       <td className={estilos.td}>
                         <Etiqueta variante={situacao.variante}>{situacao.rotulo}</Etiqueta>
+                        {item.situacao === 'cancelado' && item.motivo_cancelamento && (
+                          <span className="mt-1 block max-w-[190px] text-[0.76rem] leading-[1.3] text-texto-suave">
+                            {item.motivo_cancelamento}
+                          </span>
+                        )}
                       </td>
                       <td className={estilos.td}>
                         {item.forma_pagamento ? ROTULOS_FORMA[item.forma_pagamento] : '—'}
@@ -240,7 +254,16 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
                             <button
                               type="button"
                               className={estilos.acaoIcone}
-                              onClick={() => cancelar(item)}
+                              onClick={() => setEdicao(item)}
+                              title={`Editar lançamento de ${item.paciente.nome}`}
+                              aria-label={`Editar lançamento de ${item.paciente.nome}`}
+                            >
+                              <Pencil size={15} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className={`${estilos.acaoIcone} hover:bg-perigo-clara hover:text-perigo`}
+                              onClick={() => setCancelamento(item)}
                               title={`Cancelar lançamento de ${item.paciente.nome}`}
                               aria-label={`Cancelar lançamento de ${item.paciente.nome}`}
                             >
@@ -272,10 +295,20 @@ export function Recebimentos({ filtroInicial = '', versao = 0, aoAtualizar }) {
       <ModalPagamento
         recebimento={pagamento}
         aoFechar={() => setPagamento(null)}
-        aoSalvar={() => {
-          atualizar()
-          aoAtualizar?.()
-        }}
+        aoSalvar={aoConcluirAcao}
+      />
+
+      <ModalRecebimento
+        aberto={Boolean(edicao)}
+        recebimento={edicao}
+        aoFechar={() => setEdicao(null)}
+        aoSalvar={aoConcluirAcao}
+      />
+
+      <ModalCancelamento
+        recebimento={cancelamento}
+        aoFechar={() => setCancelamento(null)}
+        aoSalvar={aoConcluirAcao}
       />
     </section>
   )

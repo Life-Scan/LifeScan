@@ -10,6 +10,8 @@ export const ROTULOS_FORMA = {
   outro: 'Outro',
 }
 
+export const FORMAS_PAGAMENTO = Object.keys(ROTULOS_FORMA)
+
 /** Cores das formas de pagamento no gráfico de rosca e nas barras do relatório. */
 export const CORES_FORMA = {
   pix: 'var(--cor-primaria)',
