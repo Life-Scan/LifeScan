@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.models.documento import CategoriaDocumento, StatusDocumento
 from app.views.arquivo import ArquivoSaida
 from app.views.base import DataHoraUTC, SchemaSaida
+from app.views.qualidade_imagem import QualidadeImagemSaida
 from app.views.usuario import UsuarioResumo
 
 
@@ -62,3 +63,7 @@ class TextoDocumentoSaida(BaseModel):
     paginas: int
     confianca_media: float | None
     aviso: str | None
+    qualidade: QualidadeImagemSaida | None = Field(
+        None,
+        description="Legibilidade da foto, quando o documento é uma imagem lida por OCR.",
+    )

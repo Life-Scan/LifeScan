@@ -81,7 +81,7 @@ responde **409**.
 |---|---|
 | Validação e gravação | `backend/app/services/armazenamento.py` |
 | Middleware de tamanho e CORS | `backend/app/main.py` |
-| Envio e exclusão de documento | `backend/app/routers/documentos.py` |
-| Download | `backend/app/routers/arquivos.py` |
+| Envio e exclusão de documento | `backend/app/controllers/documentos.py` |
+| Download | `backend/app/controllers/arquivos.py` |
 | Modelo | `backend/app/models/arquivo.py` |
 | Testes | `backend/tests/test_documentos.py`, `test_documentos_edicao.py` |

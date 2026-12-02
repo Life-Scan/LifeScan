@@ -187,6 +187,53 @@ def test_rota_extrai_texto_de_txt(cliente, paciente, acompanhamento):
     assert corpo["confianca_media"] is None
     assert "Hemoglobina" in corpo["texto"]
     assert corpo["aviso"] is None
+    assert corpo["qualidade"] is None
+
+
+def test_rota_de_imagem_devolve_a_qualidade_da_foto(
+    cliente, paciente, acompanhamento, monkeypatch
+):
+    """A legibilidade é medida na mesma leitura do texto, não no envio."""
+    from app.controllers import documentos as rota_documentos
+    from app.services.extracao_texto import ResultadoExtracao
+    from app.services.qualidade_imagem import ResultadoQualidade
+
+    documento = enviar_documento(
+        cliente, paciente, acompanhamento, nome="foto.png", conteudo=b"imagem"
+    ).json()
+
+    monkeypatch.setattr(
+        rota_documentos,
+        "obter_extracao",
+        lambda _documento: ResultadoExtracao(
+            texto="Hemoglobina", metodo="ocr", paginas=1, confianca_media=0.9, aviso=None
+        ),
+    )
+    monkeypatch.setattr(
+        rota_documentos,
+        "verificar_qualidade",
+        lambda _conteudo: ResultadoQualidade(
+            legivel=False,
+            classe="borrada",
+            motivo="A foto está fora de foco.",
+            confianca=0.9,
+            indicadores={
+                "nitidez": 1.0,
+                "brilho": 150.0,
+                "contraste": 30.0,
+                "resolucao_px": 600,
+                "altura_texto_relativa": 0.01,
+                "angulo": 0.0,
+            },
+        ),
+    )
+
+    resposta = cliente.get(f"/documents/{documento['id']}/text", headers=paciente["headers"])
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["texto"] == "Hemoglobina"
+    assert corpo["qualidade"]["classe"] == "borrada"
+    assert corpo["qualidade"]["legivel"] is False
 
 
 def test_rota_respeita_permissoes(
