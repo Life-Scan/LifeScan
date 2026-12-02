@@ -169,9 +169,32 @@ def consulta_agendamentos(
     return consulta.order_by(Agendamento.data_hora, Agendamento.id)
 
 
-def agendar(sessao: Session, dados: AgendamentoEntrada, criado_por: Usuario) -> Agendamento:
+def validar_agendamento(sessao: Session, dados: AgendamentoEntrada) -> Acompanhamento:
+    """Confere se o agendamento passaria, sem gravar. Devolve o acompanhamento que receberia a consulta."""
     acompanhamento = _acompanhamento_para_agendar(sessao, dados.paciente_id, dados.acompanhamento_id)
     _validar_horario(sessao, dados.data_hora)
+    return acompanhamento
+
+
+def validar_remarcacao(sessao: Session, agendamento_id: int, data_hora: datetime) -> Agendamento:
+    """Confere se a remarcação passaria, sem gravar."""
+    agendamento = obter_agendamento(sessao, agendamento_id)
+    _garantir_agendada(agendamento)
+    if data_hora != agendamento.data_hora:
+        _garantir_acompanhamento_ativo(agendamento.acompanhamento)
+        _validar_horario(sessao, data_hora, ignorar_id=agendamento.id)
+    return agendamento
+
+
+def validar_cancelamento(sessao: Session, agendamento_id: int) -> Agendamento:
+    """Confere se a consulta ainda pode ser cancelada, sem gravar."""
+    agendamento = obter_agendamento(sessao, agendamento_id)
+    _garantir_agendada(agendamento)
+    return agendamento
+
+
+def agendar(sessao: Session, dados: AgendamentoEntrada, criado_por: Usuario) -> Agendamento:
+    acompanhamento = validar_agendamento(sessao, dados)
     agendamento = Agendamento(
         acompanhamento_id=acompanhamento.id,
         data_hora=dados.data_hora,

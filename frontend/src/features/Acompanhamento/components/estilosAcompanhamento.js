@@ -36,10 +36,10 @@ export const estilos = {
   passoCartao: 'grid min-w-0 gap-3',
   passoLinha: 'flex items-center justify-between gap-3',
   rotuloPasso: 'text-[0.8rem] font-semibold tracking-[0.04em] text-texto-suave uppercase',
-  passos: 'm-0 flex w-full min-w-0 list-none flex-nowrap items-center overflow-x-auto overscroll-x-contain px-0 pt-1 pb-3 [scrollbar-width:thin]',
+  passos: 'm-0 flex w-full min-w-0 list-none flex-nowrap items-center overflow-x-auto overflow-y-hidden overscroll-x-contain px-0 pt-1 pb-3 [scrollbar-width:thin]',
 
   // Abas
-  abas: 'flex gap-[0.15rem] overflow-x-auto border-b border-borda [scrollbar-width:thin]',
+  abas: 'flex min-w-0 gap-[0.15rem] overflow-x-auto overflow-y-hidden border-b border-borda [scrollbar-width:thin]',
   aba: `${ABA} border-transparent text-texto-suave`,
   abaAtiva: `${ABA} border-b-primaria text-primaria-escura`,
   contador:
