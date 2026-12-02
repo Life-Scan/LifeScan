@@ -17,12 +17,14 @@ from app.models.financeiro import (
 )
 from app.models.usuario import TipoUsuario, Usuario
 from app.views.financeiro import (
+    CancelamentoEntrada,
     FormaResumo,
     Inadimplente,
     PagamentoEntrada,
     PontoSerie,
     ProcedimentoAtualizacao,
     ProcedimentoEntrada,
+    RecebimentoAtualizacao,
     RecebimentoEntrada,
     RecebimentoResumo,
     ReceitaProcedimento,
@@ -198,6 +200,7 @@ def consulta_recebimentos(
     inicio: date | None,
     fim: date | None,
     ordem: str,
+    forma_pagamento: FormaPagamento | None = None,
 ) -> Select:
     """Recebimentos do médico. Atrasado é pendente com vencimento no passado."""
     consulta = _recebimentos_do_medico(medico)
@@ -213,6 +216,8 @@ def consulta_recebimentos(
             )
         else:
             consulta = consulta.where(Recebimento.status == StatusRecebimento(situacao.value))
+    if forma_pagamento is not None:
+        consulta = consulta.where(Recebimento.forma_pagamento == forma_pagamento)
     if competencia is not None:
         consulta = consulta.where(Recebimento.competencia == competencia.replace(day=1))
     if inicio is not None:
@@ -288,6 +293,28 @@ def criar_recebimento(sessao: Session, medico: Usuario, dados: RecebimentoEntrad
     return obter_recebimento(sessao, medico, recebimento.id)
 
 
+def atualizar_recebimento(
+    sessao: Session, medico: Usuario, recebimento_id: int, dados: RecebimentoAtualizacao
+) -> Recebimento:
+    recebimento = obter_recebimento(sessao, medico, recebimento_id)
+    if recebimento.status == StatusRecebimento.pago:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Um recebimento já pago não pode ser editado.")
+    if recebimento.status == StatusRecebimento.cancelado:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Um recebimento cancelado não pode ser editado.")
+    if "paciente_id" in dados.model_fields_set and dados.paciente_id != recebimento.paciente_id:
+        _paciente_cobravel(sessao, dados.paciente_id)
+    if "procedimento_id" in dados.model_fields_set and dados.procedimento_id != recebimento.procedimento_id:
+        _procedimento_para_cobranca(sessao, medico, dados.procedimento_id)
+    for campo in dados.model_fields_set:
+        if campo == "observacao":
+            recebimento.observacao = dados.observacao or None
+        else:
+            setattr(recebimento, campo, getattr(dados, campo))
+    sessao.commit()
+    sessao.expire(recebimento, ["paciente", "procedimento"])
+    return obter_recebimento(sessao, medico, recebimento.id)
+
+
 def registrar_pagamento(
     sessao: Session, medico: Usuario, recebimento_id: int, dados: PagamentoEntrada
 ) -> Recebimento:
@@ -306,7 +333,12 @@ def registrar_pagamento(
     return obter_recebimento(sessao, medico, recebimento.id)
 
 
-def cancelar_recebimento(sessao: Session, medico: Usuario, recebimento_id: int) -> Recebimento:
+def cancelar_recebimento(
+    sessao: Session,
+    medico: Usuario,
+    recebimento_id: int,
+    dados: CancelamentoEntrada | None = None,
+) -> Recebimento:
     recebimento = obter_recebimento(sessao, medico, recebimento_id)
     if recebimento.status == StatusRecebimento.pago:
         raise HTTPException(
@@ -315,6 +347,7 @@ def cancelar_recebimento(sessao: Session, medico: Usuario, recebimento_id: int) 
     if recebimento.status == StatusRecebimento.cancelado:
         raise HTTPException(status.HTTP_409_CONFLICT, "Este recebimento já está cancelado.")
     recebimento.status = StatusRecebimento.cancelado
+    recebimento.motivo_cancelamento = (dados.motivo or None) if dados else None
     sessao.commit()
     return obter_recebimento(sessao, medico, recebimento.id)
 

@@ -329,3 +329,100 @@ def test_paciente_sem_email_aparece_para_cobranca(cliente, medico):
     resposta = cliente.get("/finance/patients", headers=medico["headers"])
     assert resposta.status_code == 200, resposta.text
     assert {"id": criado.json()["id"], "nome": "Paulo Reis", "email": None} in resposta.json()
+
+
+def test_editar_recebimento_pendente(cliente, medico, paciente, outro_paciente):
+    consulta = criar_procedimento(cliente, medico)
+    retorno = criar_procedimento(cliente, medico, nome="Retorno", valor="200.00")
+    recebimento = criar_recebimento(cliente, medico, paciente, consulta["id"])
+
+    editado = cliente.patch(
+        f"/finance/receivables/{recebimento['id']}",
+        json={
+            "paciente_id": outro_paciente["usuario"]["id"],
+            "procedimento_id": retorno["id"],
+            "valor": "220.00",
+            "vencimento": ONTEM,
+            "observacao": "Reagendado para retorno.",
+        },
+        headers=medico["headers"],
+    )
+    assert editado.status_code == 200, editado.text
+    corpo = editado.json()
+    assert corpo["paciente"]["id"] == outro_paciente["usuario"]["id"]
+    assert corpo["procedimento"]["id"] == retorno["id"]
+    assert corpo["valor"] == 220.0
+    assert corpo["vencimento"] == ONTEM
+    assert corpo["situacao"] == "atrasado"
+    assert corpo["observacao"] == "Reagendado para retorno."
+
+    # Desativar o procedimento atual não impede ajustar apenas a observação ou valor
+    cliente.patch(
+        f"/finance/procedures/{retorno['id']}", json={"ativo": False}, headers=medico["headers"]
+    )
+    ajuste = cliente.patch(
+        f"/finance/receivables/{recebimento['id']}",
+        json={"observacao": "Desconto combinado"},
+        headers=medico["headers"],
+    )
+    assert ajuste.status_code == 200, ajuste.text
+    assert ajuste.json()["observacao"] == "Desconto combinado"
+
+    # Não aceita campo obrigatório nulo
+    nulo = cliente.patch(
+        f"/finance/receivables/{recebimento['id']}",
+        json={"valor": None},
+        headers=medico["headers"],
+    )
+    assert nulo.status_code == 422
+
+    # Pago e cancelado não podem ser editados
+    cliente.post(
+        f"/finance/receivables/{recebimento['id']}/payment",
+        json={"forma_pagamento": "pix"},
+        headers=medico["headers"],
+    )
+    editar_pago = cliente.patch(
+        f"/finance/receivables/{recebimento['id']}",
+        json={"valor": "100.00"},
+        headers=medico["headers"],
+    )
+    assert editar_pago.status_code == 409
+
+    outro = criar_recebimento(cliente, medico, paciente, consulta["id"])
+    cliente.post(
+        f"/finance/receivables/{outro['id']}/cancellation",
+        json={"motivo": "Paciente desmarcou"},
+        headers=medico["headers"],
+    )
+    editar_cancelado = cliente.patch(
+        f"/finance/receivables/{outro['id']}",
+        json={"valor": "100.00"},
+        headers=medico["headers"],
+    )
+    assert editar_cancelado.status_code == 409
+
+
+def test_cancelamento_com_motivo_e_filtro_por_forma(cliente, medico, paciente):
+    procedimento = criar_procedimento(cliente, medico)
+    pix = criar_recebimento(
+        cliente, medico, paciente, procedimento["id"], status="pago", forma_pagamento="pix"
+    )
+    criar_recebimento(
+        cliente, medico, paciente, procedimento["id"], status="pago", forma_pagamento="cartao"
+    )
+    pendente = criar_recebimento(cliente, medico, paciente, procedimento["id"])
+
+    cancelado = cliente.post(
+        f"/finance/receivables/{pendente['id']}/cancellation",
+        json={"motivo": "Paciente remarcou para o próximo mês"},
+        headers=medico["headers"],
+    )
+    assert cancelado.status_code == 200, cancelado.text
+    assert cancelado.json()["status"] == "cancelado"
+    assert cancelado.json()["motivo_cancelamento"] == "Paciente remarcou para o próximo mês"
+
+    somente_pix = cliente.get(
+        "/finance/receivables?forma_pagamento=pix", headers=medico["headers"]
+    ).json()
+    assert [item["id"] for item in somente_pix] == [pix["id"]]

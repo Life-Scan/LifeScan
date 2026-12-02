@@ -7,9 +7,7 @@ import { mensagemDeErro } from '../../../services/api/cliente'
 import { registrarPagamento } from '../../../services/data/financeiro'
 import { formatarMoeda } from '../../../utils/formatacao'
 import { estilos } from '../estilosFinanceiro'
-import { hojeIso, ROTULOS_FORMA } from '../utils'
-
-const FORMAS = ['pix', 'cartao', 'dinheiro', 'transferencia', 'boleto', 'outro']
+import { FORMAS_PAGAMENTO, hojeIso, ROTULOS_FORMA } from '../utils'
 
 /** Confirma o recebimento de um lançamento em aberto. */
 export function ModalPagamento({ recebimento, aoFechar, aoSalvar }) {
@@ -72,7 +70,7 @@ function FormularioPagamento({ recebimento, aoFechar, aoSalvar }) {
               onChange={(evento) => setForma(evento.target.value)}
               required
             >
-              {FORMAS.map((item) => (
+              {FORMAS_PAGAMENTO.map((item) => (
                 <option key={item} value={item}>
                   {ROTULOS_FORMA[item]}
                 </option>

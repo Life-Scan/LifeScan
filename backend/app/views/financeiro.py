@@ -70,6 +70,29 @@ class RecebimentoEntrada(BaseModel):
         return self
 
 
+class RecebimentoAtualizacao(BaseModel):
+    paciente_id: int | None = Field(None, gt=0)
+    procedimento_id: int | None = Field(None, gt=0)
+    competencia: date | None = None
+    vencimento: date | None = None
+    valor: Valor | None = None
+    observacao: Observacao | None = None
+
+    @model_validator(mode="after")
+    def validar_campos(self) -> "RecebimentoAtualizacao":
+        obrigatorios = ("paciente_id", "procedimento_id", "competencia", "vencimento", "valor")
+        for campo in obrigatorios:
+            if campo in self.model_fields_set and getattr(self, campo) is None:
+                raise ValueError(f"O campo '{campo}' não pode ser nulo.")
+        if self.competencia is not None:
+            self.competencia = self.competencia.replace(day=1)
+        return self
+
+
+class CancelamentoEntrada(BaseModel):
+    motivo: Observacao | None = None
+
+
 class PagamentoEntrada(BaseModel):
     forma_pagamento: FormaPagamento
     pago_em: date | None = None
@@ -87,6 +110,7 @@ class RecebimentoSaida(SchemaSaida):
     forma_pagamento: FormaPagamento | None
     pago_em: date | None
     observacao: str | None
+    motivo_cancelamento: str | None = None
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
 
