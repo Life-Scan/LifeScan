@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import BaseModel, StringConstraints, field_validator, model_validator
 
 from app.models.usuario import TIPOS_SEM_PROFISSAO, TipoUsuario
 from app.views.auth import Email, Nome
@@ -14,7 +14,13 @@ class UsuarioResumo(SchemaSaida):
 
     id: int
     nome: str
-    email: str
+    # Nulo para paciente sem acesso ao sistema
+    email: str | None
+
+
+def _vazio_para_none(valor):
+    """Campo de email em branco no formulário = sem email."""
+    return None if isinstance(valor, str) and not valor.strip() else valor
 
 
 class ContaEntrada(BaseModel):
@@ -22,11 +28,16 @@ class ContaEntrada(BaseModel):
 
     tipo_usuario: Literal[TipoUsuario.paciente, TipoUsuario.parceiro, TipoUsuario.colaborador]
     nome: Nome
-    email: Email
+    # Opcional só para paciente: sem email, a conta existe para o médico, mas ninguém entra nela
+    email: Email | None = None
     profissao: Profissao | None = None
+
+    _email_vazio = field_validator("email", mode="before")(_vazio_para_none)
 
     @model_validator(mode="after")
     def validar_profissao(self) -> "ContaEntrada":
+        if self.email is None and self.tipo_usuario != TipoUsuario.paciente:
+            raise ValueError("Informe o email: parceiros e colaboradores precisam de acesso ao sistema.")
         if self.tipo_usuario == TipoUsuario.parceiro and not self.profissao:
             raise ValueError("Informe a profissão do parceiro.")
         if self.tipo_usuario in TIPOS_SEM_PROFISSAO:
@@ -36,6 +47,7 @@ class ContaEntrada(BaseModel):
 
 class ContaAtualizacao(BaseModel):
     nome: Nome | None = None
+    # Preencher o email de um paciente sem acesso não envia nada: o médico usa "Enviar acesso" depois
     email: Email | None = None
     profissao: Profissao | None = None
     ativo: bool | None = None
@@ -47,7 +59,7 @@ class ContaSaida(SchemaSaida):
     id: int
     tipo_usuario: TipoUsuario
     nome: str
-    email: str
+    email: str | None
     profissao: str | None
     ativo: bool
     # A pessoa ainda não entrou e definiu a própria senha

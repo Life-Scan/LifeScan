@@ -44,6 +44,7 @@ import {
 import { estilos } from '@/components/estilosPaginas'
 import { useConfirmar } from '@/components/Confirmacao'
 import ListaSuave from '@/components/ListaSuave'
+import SeletorPaciente from './SeletorPaciente'
 import Modal from '@/components/Modal'
 import { agendaEstilos, classesCelulaDia } from './estilosAgenda'
 import Paginacao from '@/components/Paginacao'
@@ -540,7 +541,8 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
   const [busca, setBusca] = useState('')
   const [pacientes, setPacientes] = useState(null)
   const [erroPacientes, setErroPacientes] = useState('')
-  const [pacienteId, setPacienteId] = useState('')
+  const [pacienteEscolhido, setPacienteEscolhido] = useState(null)
+  const pacienteId = pacienteEscolhido ? String(pacienteEscolhido.id) : ''
   const [tratamentos, setTratamentos] = useState({ pacienteId: '', itens: [] })
   const [escolhaTratamento, setEscolhaTratamento] = useState({ pacienteId: '', id: '' })
   const acompanhamentos = tratamentos.pacienteId === pacienteId ? tratamentos.itens : []
@@ -564,7 +566,7 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
   const cartao = useRef(null)
   useEffect(() => {
     if (!dataPredefinida?.valor) return undefined
-    document.getElementById('agenda-busca')?.focus({ preventScroll: true })
+    document.getElementById('agenda-paciente')?.focus({ preventScroll: true })
     const espera = setTimeout(() => {
       // No celular o cartão quase ocupa a tela: aí o topo dele é que precisa aparecer
       const alto = cartao.current.offsetHeight > window.innerHeight * 0.6
@@ -585,16 +587,11 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
         if (!ativo) return
         setPacientes(resultado)
         setErroPacientes('')
-        // Se a busca for única, já deixa o paciente escolhido
-        if (resultado.itens.length === 1) setPacienteId(String(resultado.itens[0].id))
-        else if (!resultado.itens.some((p) => String(p.id) === pacienteId)) setPacienteId('')
       })
       .catch((erroBusca) => ativo && setErroPacientes(mensagemDeErro(erroBusca)))
     return () => {
       ativo = false
     }
-    // pacienteId fica de fora de propósito: só a busca dispara a consulta
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busca])
 
   useEffect(() => {
@@ -632,44 +629,32 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
   }
 
   const semPacientes = pacientes && pacientes.total === 0 && !busca
+  const comPaciente = Boolean(pacienteId)
 
   return (
-    <section ref={cartao} className={cn(ui.cartao, 'relative scroll-mt-6 ate-900:scroll-mt-32')}>
+    <section ref={cartao} className={cn(ui.cartao, '@container relative scroll-mt-6 ate-900:scroll-mt-32')} aria-labelledby="agendar-titulo">
       {tokenAplicado && <span key={tokenAplicado} className="destaque-chegada" aria-hidden="true" />}
-      <div className={ui.cartaoCabecalho}>
-        <h2>Agendar consulta</h2>
-      </div>
-      <form className={ui.formulario} onSubmit={aoEnviar}>
-        <div className={ui.linhaCampos}>
-          <div>
-            <label htmlFor="agenda-busca">Buscar paciente</label>
-            <div className={estilos.buscaContas}>
-              <input
-                id="agenda-busca"
-                type="text"
-                role="searchbox"
-                placeholder="Nome ou e-mail"
-                value={textoBusca}
-                onChange={(evento) => setTextoBusca(evento.target.value)}
-                maxLength={255}
-              />
-              <Search className={estilos.iconeBuscaContas} size={18} aria-hidden="true" />
-            </div>
-          </div>
-          <div>
+      <form className="grid gap-4" onSubmit={aoEnviar}>
+        <div className="grid gap-[0.15rem]">
+          <h2 id="agendar-titulo" className="m-0">Agendar consulta</h2>
+          <p className="m-0 text-[0.85rem] text-texto-suave">Escolha o paciente, o horário e o acompanhamento.</p>
+        </div>
+
+        {/* Linha 1: quem e quando. Em espaço estreito, empilha. */}
+        <div className="grid items-end gap-3 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid gap-[0.35rem]">
+            {/* O gatilho é um botão: o rótulo aponta para ele, e a busca fica dentro da lista */}
             <label htmlFor="agenda-paciente">Paciente</label>
-            <select id="agenda-paciente" value={pacienteId} onChange={(evento) => setPacienteId(evento.target.value)} required>
-              <option value="">
-                {pacientes === null ? 'Carregando…' : pacientes.itens.length === 0 ? 'Nenhum paciente encontrado' : 'Escolha o paciente'}
-              </option>
-              {pacientes?.itens.map((paciente) => (
-                <option key={paciente.id} value={paciente.id}>
-                  {paciente.nome} ({paciente.email})
-                </option>
-              ))}
-            </select>
+            <SeletorPaciente
+              id="agenda-paciente"
+              pacientes={pacientes}
+              escolhido={pacienteEscolhido}
+              textoBusca={textoBusca}
+              aoBuscar={setTextoBusca}
+              aoEscolher={setPacienteEscolhido}
+            />
           </div>
-          <div>
+          <div className="grid gap-[0.35rem]">
             <label htmlFor="agenda-data">Data e hora</label>
             <div className="relative">
               <CampoDataHora
@@ -683,41 +668,66 @@ function FormularioAgendamento({ aoAgendar, dataPredefinida }) {
             </div>
           </div>
         </div>
-        {pacienteId && <div>
-          <label htmlFor="agenda-acompanhamento">Acompanhamento</label>
-          <select id="agenda-acompanhamento" value={acompanhamentoId} onChange={(evento) => setEscolhaTratamento({ pacienteId, id: evento.target.value })} required>
-            <option value="">{tratamentos.pacienteId === pacienteId ? 'Selecione o tratamento' : 'Carregando acompanhamentos…'}</option>
-            {acompanhamentos.map((item) => <option key={item.id} value={item.id}>{item.titulo}</option>)}
-          </select>
-        </div>}
-        <div>
-          <label htmlFor="agenda-observacao">Observação (opcional)</label>
-          <input
-            id="agenda-observacao"
-            value={observacao}
-            onChange={(evento) => setObservacao(evento.target.value)}
-            maxLength={255}
-            placeholder="Ex.: Retorno para mostrar os exames"
-          />
-        </div>
-        {semPacientes && (
-          <p className={ui.ajuda}>
-            Ainda não há pacientes para agendar. Só podem ser agendados pacientes que já passaram pela primeira consulta
-            com o médico (com a consulta registrada no acompanhamento).
-          </p>
-        )}
-        <Alerta tipo="erro">{erroPacientes || erro}</Alerta>
-        <Alerta tipo="sucesso">{sucesso}</Alerta>
-        <div className={ui.acoes}>
-          <button type="submit" className={ui.botao} disabled={enviando || !pacienteId || !acompanhamentoId}>
+
+        {/*
+         * Linha 2: acompanhamento, observação e botão. O acompanhamento só existe depois de escolher o
+         * paciente: a coluna abre de 0fr a 1fr (mesmo movimento do campo de profissão do Novo usuário).
+         */}
+        <div
+          className={cn(
+            'grid items-end gap-3 transition-[grid-template-columns] duration-200 ease-saida motion-reduce:transition-none',
+            comPaciente
+              ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]'
+              : '@3xl:grid-cols-[minmax(0,0fr)_minmax(0,1.4fr)_auto]',
+          )}
+        >
+          <div
+            inert={!comPaciente}
+            className={cn(
+              'grid min-w-0 gap-[0.35rem] overflow-hidden transition-opacity duration-200 ease-saida motion-reduce:transition-none',
+              comPaciente ? 'opacity-100' : 'opacity-0 @max-3xl:hidden',
+            )}
+          >
+            <label htmlFor="agenda-acompanhamento" className="whitespace-nowrap">Acompanhamento</label>
+            <select
+              id="agenda-acompanhamento"
+              value={acompanhamentoId}
+              onChange={(evento) => setEscolhaTratamento({ pacienteId, id: evento.target.value })}
+              required={comPaciente}
+            >
+              <option value="">{tratamentos.pacienteId === pacienteId ? 'Selecione o tratamento' : 'Carregando…'}</option>
+              {acompanhamentos.map((item) => <option key={item.id} value={item.id}>{item.titulo}</option>)}
+            </select>
+          </div>
+          <div className="grid gap-[0.35rem]">
+            <label htmlFor="agenda-observacao">
+              Observação <span className="font-normal text-texto-suave">(opcional)</span>
+            </label>
+            <input
+              id="agenda-observacao"
+              value={observacao}
+              onChange={(evento) => setObservacao(evento.target.value)}
+              maxLength={255}
+              placeholder="Ex.: Retorno para mostrar os exames"
+            />
+          </div>
+          <button
+            type="submit"
+            className={cn(ui.botao, 'justify-center whitespace-nowrap')}
+            disabled={enviando || !pacienteId || !acompanhamentoId}
+          >
             <CalendarPlus size={16} aria-hidden="true" />
             {enviando ? 'Agendando…' : 'Agendar consulta'}
           </button>
-          <span className={ui.ajuda}>
-            Só aparecem pacientes que já passaram pela primeira consulta. Duas consultas agendadas precisam ficar a pelo menos 30
-            minutos uma da outra.
-          </span>
         </div>
+
+        <p className={cn(ui.ajuda, 'm-0')}>
+          {semPacientes
+            ? 'Ainda não há pacientes para agendar. Abra um acompanhamento para o paciente e ele aparece aqui.'
+            : 'Aparecem os pacientes com acompanhamento ativo, inclusive para a primeira consulta. Duas consultas agendadas ficam a pelo menos 30 minutos uma da outra.'}
+        </p>
+        <Alerta tipo="erro">{erroPacientes || erro}</Alerta>
+        <Alerta tipo="sucesso">{sucesso}</Alerta>
       </form>
     </section>
   )
@@ -773,7 +783,7 @@ function ItemAgendamento({ agendamento, aoAlterar }) {
               )}
             </div>
             <div className={estilos.meta}>
-              <span>{paciente.email}</span>
+              {paciente.email && <span>{paciente.email}</span>}
               {agendamento.observacao && <span>{agendamento.observacao}</span>}
               <span>Agendada por {agendamento.criado_por.nome}</span>
             </div>

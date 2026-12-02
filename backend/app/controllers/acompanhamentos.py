@@ -52,6 +52,11 @@ def criar_acompanhamento(
         descricao=dados.descricao,
     )
     sessao.add(acompanhamento)
+    sessao.flush()
+    # Nasce com uma etapa só; as próximas o médico adiciona em "Gerenciar etapas"
+    sessao.add(EtapaAcompanhamento(
+        acompanhamento_id=acompanhamento.id, titulo=ETAPA_INICIAL, ordem=1, concluida=False, atual=True,
+    ))
     sessao.commit()
     return acompanhamento
 
@@ -170,7 +175,8 @@ _ETAPAS_PADRAO = (
     (PassoAcompanhamento.exame, "Exame"),
     (PassoAcompanhamento.retorno, "Retorno"),
 )
-_PASSOS_POR_TITULO = {"consulta": PassoAcompanhamento.consulta, "exame": PassoAcompanhamento.exame, "retorno": PassoAcompanhamento.retorno}
+ETAPA_INICIAL = "Primeira consulta"
+_PASSOS_POR_TITULO = {"primeira consulta": PassoAcompanhamento.consulta, "consulta": PassoAcompanhamento.consulta, "exame": PassoAcompanhamento.exame, "retorno": PassoAcompanhamento.retorno}
 
 
 def _listar_etapas_ordenadas(sessao: Session, acompanhamento_id: int) -> list[EtapaAcompanhamento]:
@@ -184,6 +190,13 @@ def _listar_etapas_ordenadas(sessao: Session, acompanhamento_id: int) -> list[Et
 
 
 def _garantir_etapas(sessao: Session, acompanhamento: Acompanhamento) -> list[EtapaAcompanhamento]:
+    """Etapas do acompanhamento. Os criados antes das etapas personalizadas ganham as padrão na 1ª leitura."""
+    etapas = _listar_etapas_ordenadas(sessao, acompanhamento.id)
+    if etapas:
+        return etapas
+    # Trava a linha do acompanhamento e confere de novo: duas leituras ao mesmo tempo (a tela pede as
+    # etapas em paralelo) criavam as etapas padrão duas vezes
+    sessao.execute(select(Acompanhamento.id).where(Acompanhamento.id == acompanhamento.id).with_for_update())
     etapas = _listar_etapas_ordenadas(sessao, acompanhamento.id)
     if etapas:
         return etapas
@@ -221,7 +234,7 @@ def listar_etapas(
     acompanhamento: Acompanhamento = Depends(obter_acompanhamento_com_acesso_de_parceiro),
     sessao: Session = Depends(obter_sessao),
 ) -> list[EtapaAcompanhamento]:
-    """Lista as etapas do acompanhamento (criando as 3 padrão se ainda não houver)."""
+    """Lista as etapas do acompanhamento (os antigos, sem etapas, ganham as 3 padrão na primeira leitura)."""
     return _garantir_etapas(sessao, acompanhamento)
 
 

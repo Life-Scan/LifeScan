@@ -245,19 +245,19 @@ def test_erro_do_pedido_nao_tenta_reserva(cliente, medico, gemini, com_reservas)
     assert len(gemini.recebido) == 1
 
 
-def test_acao_que_nao_passaria_nao_vira_cartao(cliente, medico, paciente, acompanhamento, gemini):
-    """Paciente sem a primeira consulta: a regra barra antes do cartão, e a IA recebe o motivo."""
+def test_acao_que_nao_passaria_nao_vira_cartao(cliente, medico, paciente, gemini):
+    """Paciente sem acompanhamento ativo: a regra barra antes do cartão, e a IA recebe o motivo."""
     pid = paciente["usuario"]["id"]
     gemini.roteiro = [
         _chamada("agendar_consulta", {"paciente_id": pid, "data_hora": _local_daqui_a(2)}),
-        _texto("Esse paciente ainda não passou pela primeira consulta.", ident="int-2"),
+        _texto("Esse paciente não tem acompanhamento ativo.", ident="int-2"),
     ]
 
     resposta = _enviar(cliente, medico, f"Agenda {{{{paciente:{pid}}}}} depois de amanhã")
 
     assert resposta.json()["acao_pendente"] is None
     enviado = _resultado_enviado(gemini.recebido[1])
-    assert enviado["is_error"] is True and "primeira consulta" in enviado["erro"]
+    assert enviado["is_error"] is True and "acompanhamento ativo" in enviado["erro"]
 
 
 def test_horario_ocupado_nao_vira_cartao(cliente, medico, paciente_atendido, gemini):

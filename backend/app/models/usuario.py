@@ -39,7 +39,9 @@ class Usuario(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     tipo_usuario: Mapped[TipoUsuario] = mapped_column(coluna_enum(TipoUsuario, "tipo_usuario"))
     nome: Mapped[str] = mapped_column(String(120))
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    # Vazio só para paciente sem acesso ao sistema (não quis usar ou não informou email): o médico
+    # registra tudo por ele, e ninguém entra nessa conta. Com email, o acesso pode ser enviado depois.
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     profissao: Mapped[str | None] = mapped_column(String(100))
     # Vazio enquanto a pessoa não definiu a própria senha (só tem a provisória)
     senha_hash: Mapped[str | None] = mapped_column(String(255))

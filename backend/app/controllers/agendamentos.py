@@ -37,7 +37,7 @@ def listar_pacientes_agendaveis(
     _: Usuario = Depends(exigir_equipe),
     sessao: Session = Depends(obter_sessao),
 ):
-    """Pacientes ativos, com acompanhamento ativo e que já passaram pela primeira consulta."""
+    """Pacientes ativos e com acompanhamento ativo."""
     return paginar(sessao, servico.consulta_pacientes_agendaveis(busca), paginacao)
 
 

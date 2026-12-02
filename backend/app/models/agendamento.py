@@ -20,9 +20,8 @@ class Agendamento(Base):
     """Consulta marcada na agenda do médico, pelo médico ou por um colaborador.
 
     É diferente da Consulta, que é o registro clínico feito pelo médico depois do atendimento.
-    Só pode ser marcada para quem já passou pela primeira consulta, ou seja, tem um
-    acompanhamento com ao menos uma consulta registrada (o paciente não precisa ter entrado
-    no sistema).
+    Pode ser marcada para qualquer paciente ativo com acompanhamento ativo, inclusive a primeira
+    consulta (o paciente não precisa ter entrado no sistema).
     """
 
     __tablename__ = "agendamentos"

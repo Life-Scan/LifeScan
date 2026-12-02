@@ -200,8 +200,8 @@ def desanonimizar(sessao: Session, texto: str) -> str:
 def _listar_acompanhamentos(sessao: Session, argumentos: dict, _fuso_medico: ZoneInfo) -> dict:
     acompanhamentos = agendamentos.listar_acompanhamentos_agendaveis(sessao, int(argumentos["paciente_id"]))
     if not acompanhamentos:
-        return {"acompanhamentos": [], "aviso": "Nenhum acompanhamento agendável: paciente sem primeira consulta, "
-                                                "com acompanhamento encerrado ou conta desativada."}
+        return {"acompanhamentos": [], "aviso": "Nenhum acompanhamento agendável: paciente sem acompanhamento ativo "
+                                                "ou com a conta desativada."}
     return {"acompanhamentos": [{"id": a.id, "titulo": a.titulo} for a in acompanhamentos]}
 
 
@@ -265,7 +265,7 @@ def _entrada_agendamento(argumentos: dict, fuso: ZoneInfo) -> AgendamentoEntrada
 def _descrever_alteracao(sessao: Session, nome: str, argumentos: dict, fuso: ZoneInfo) -> str:
     """Texto do cartão de confirmação, com o nome do paciente.
 
-    Antes do cartão, a ação passa pelas mesmas regras da execução (primeira consulta, conflito de horário,
+    Antes do cartão, a ação passa pelas mesmas regras da execução (acompanhamento ativo, conflito de horário,
     consulta ainda agendada): o que não daria certo volta como erro para a IA, sem pedir confirmação à toa.
     """
     if nome == "agendar_consulta":

@@ -114,3 +114,26 @@ def test_migracao_remove_unicidade_sem_perder_dados():
             migracao.downgrade()
             assert any(item["column_names"] == ["paciente_id"] for item in inspect(conexao).get_unique_constraints("acompanhamentos"))
     engine.dispose()
+
+
+def _etapas(cliente, medico, acompanhamento):
+    resposta = cliente.get(f"/follow-ups/{acompanhamento['id']}/steps", headers=medico["headers"])
+    assert resposta.status_code == 200, resposta.text
+    return [(etapa["titulo"], etapa["atual"]) for etapa in resposta.json()]
+
+
+def test_acompanhamento_novo_nasce_so_com_a_primeira_consulta(cliente, medico, acompanhamento):
+    assert _etapas(cliente, medico, acompanhamento) == [("Primeira consulta", True)]
+    # Ler de novo (a tela pede as etapas mais de uma vez) não cria nada
+    assert _etapas(cliente, medico, acompanhamento) == [("Primeira consulta", True)]
+
+
+def test_acompanhamento_antigo_sem_etapas_ganha_as_padrao_uma_vez(cliente, medico, acompanhamento):
+    from app.models.acompanhamento import EtapaAcompanhamento
+
+    with abrir_sessao() as sessao:  # como os criados antes das etapas personalizadas
+        sessao.query(EtapaAcompanhamento).filter_by(acompanhamento_id=acompanhamento["id"]).delete()
+        sessao.commit()
+    padrao = [("Consulta", True), ("Exame", False), ("Retorno", False)]
+    assert _etapas(cliente, medico, acompanhamento) == padrao
+    assert _etapas(cliente, medico, acompanhamento) == padrao

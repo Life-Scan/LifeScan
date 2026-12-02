@@ -1,5 +1,7 @@
 """Contas de pacientes e parceiros criadas pelo médico."""
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from sqlalchemy import select
@@ -9,6 +11,7 @@ from app.services.email import caixa_de_saida
 from tests.conftest import (
     SENHA,
     abrir_sessao,
+    criar_acompanhamento,
     criar_conta,
     criar_conta_ativa,
     entrar,
@@ -345,3 +348,88 @@ def test_medico_atualiza_email_duplicado(cliente, medico, paciente, parceiro):
     )
     assert resposta.status_code == 409
     assert "Já existe uma conta com este email" in resposta.json()["detail"]
+
+
+# --- Paciente sem acesso ao sistema (sem email) ---------------------------------
+
+def test_paciente_sem_email_e_cadastrado_sem_enviar_nada(cliente, medico):
+    resposta = cliente.post(
+        "/users", json={"tipo_usuario": "paciente", "nome": "Paulo Reis", "email": "  "}, headers=medico["headers"]
+    )
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["email"] is None
+    assert len(caixa_de_saida) == 0
+
+
+def test_varios_pacientes_sem_email(cliente, medico):
+    for nome in ("Paulo Reis", "Rita Dias"):
+        resposta = cliente.post("/users", json={"tipo_usuario": "paciente", "nome": nome}, headers=medico["headers"])
+        assert resposta.status_code == 201, resposta.text
+
+
+def test_parceiro_e_colaborador_continuam_exigindo_email(cliente, medico):
+    for dados in (
+        {"tipo_usuario": "parceiro", "nome": "Marina Costa", "profissao": "Nutricionista"},
+        {"tipo_usuario": "colaborador", "nome": "Juliana Rocha"},
+    ):
+        assert cliente.post("/users", json=dados, headers=medico["headers"]).status_code == 422
+
+
+def test_paciente_sem_email_pode_ser_atendido_e_agendado(cliente, medico):
+    paciente = cliente.post("/users", json={"tipo_usuario": "paciente", "nome": "Paulo Reis"}, headers=medico["headers"]).json()
+    criar_acompanhamento(cliente, medico, {"usuario": paciente})
+    quando = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    resposta = cliente.post("/appointments", json={"paciente_id": paciente["id"], "data_hora": quando}, headers=medico["headers"])
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["paciente"]["email"] is None
+
+
+def test_acesso_so_depois_de_cadastrar_o_email(cliente, medico):
+    paciente = cliente.post("/users", json={"tipo_usuario": "paciente", "nome": "Paulo Reis"}, headers=medico["headers"]).json()
+    sem_email = cliente.post(f"/users/{paciente['id']}/resend-access", headers=medico["headers"])
+    assert sem_email.status_code == 422
+
+    # Preencher o email não envia nada sozinho
+    cliente.patch(f"/users/{paciente['id']}", json={"email": "paulo@email.com"}, headers=medico["headers"])
+    assert len(caixa_de_saida) == 0
+
+    enviado = cliente.post(f"/users/{paciente['id']}/resend-access", headers=medico["headers"])
+    assert enviado.status_code == 200, enviado.text
+    provisoria = senha_provisoria_enviada("paulo@email.com")
+    assert entrar(cliente, "paulo@email.com", provisoria)["usuario"]["email"] == "paulo@email.com"
+
+
+def test_migracao_email_opcional_ida_e_volta():
+    import importlib.util
+    from pathlib import Path
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, inspect
+
+    caminho = Path(__file__).parents[1] / "alembic/versions/2026_12_02_1000-d7a2c9e4f1b3_email_opcional_paciente.py"
+    spec = importlib.util.spec_from_file_location("migracao_email_opcional", caminho)
+    migracao = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migracao)
+    engine = create_engine("sqlite://")
+    with engine.begin() as conexao:
+        tabela = Table(
+            "usuarios", MetaData(),
+            Column("id", Integer, primary_key=True),
+            Column("email", String(255), nullable=False, unique=True),
+        )
+        tabela.metadata.create_all(conexao)
+        conexao.execute(tabela.insert().values(id=1, email="carlos@email.com"))
+        with Operations.context(MigrationContext.configure(conexao)):
+            migracao.upgrade()
+            email = next(c for c in inspect(conexao).get_columns("usuarios") if c["name"] == "email")
+            assert email["nullable"] is True
+            conexao.execute(tabela.insert().values(id=2, email=None))
+            conexao.execute(tabela.insert().values(id=3, email=None))  # vários sem email: o índice único aceita
+            with pytest.raises(RuntimeError):
+                migracao.downgrade()  # não desfaz com contas sem email
+            conexao.execute(tabela.delete().where(tabela.c.email.is_(None)))
+            migracao.downgrade()
+            email = next(c for c in inspect(conexao).get_columns("usuarios") if c["name"] == "email")
+            assert email["nullable"] is False
+    engine.dispose()

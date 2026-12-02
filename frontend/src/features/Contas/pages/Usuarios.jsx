@@ -202,6 +202,7 @@ function ListaContas({ contas, vazio, aoAlterar }) {
 
 function SituacaoConta({ conta }) {
   if (!conta.ativo) return <Etiqueta>Desativada</Etiqueta>
+  if (!conta.email) return <Etiqueta>Sem acesso ao sistema</Etiqueta>
   if (conta.primeiro_acesso_pendente) return <Etiqueta variante="alerta">Aguardando primeiro acesso</Etiqueta>
   return <Etiqueta variante="sucesso">Ativa</Etiqueta>
 }
@@ -260,7 +261,7 @@ function ItemConta({ conta, aoAlterar }) {
   async function excluir() {
     const confirmado = await confirmar({
       titulo: `Excluir definitivamente ${conta.nome}?`,
-      mensagem: `A conta ${conta.email} será apagada e o email poderá ser usado em um novo cadastro. Essa ação não pode ser desfeita. Pacientes com acompanhamento ou histórico vinculado não podem ser excluídos.`,
+      mensagem: `${conta.email ? `A conta ${conta.email} será apagada e o email poderá ser usado em um novo cadastro.` : 'A conta será apagada.'} Essa ação não pode ser desfeita. Pacientes com acompanhamento ou histórico vinculado não podem ser excluídos.`,
       rotuloConfirmar: 'Excluir paciente',
       perigo: true,
     })
@@ -270,10 +271,11 @@ function ItemConta({ conta, aoAlterar }) {
   async function salvarEdicao(dados, reenviarAposSalvar) {
     const atualizada = await atualizarConta(conta.id, dados)
     let avisoEnvio = ''
-    if (reenviarAposSalvar && atualizada.email !== conta.email) {
+    const emailMudou = atualizada.email !== conta.email
+    if (reenviarAposSalvar && emailMudou) {
       try {
         await reenviarAcesso(conta.id)
-        avisoEnvio = ' Novos dados de acesso enviados para o novo email.'
+        avisoEnvio = conta.email ? ' Novos dados de acesso enviados para o novo email.' : ' Dados de acesso enviados.'
       } catch (erroEnvio) {
         avisoEnvio = ` Os dados foram salvos, mas o envio falhou: ${mensagemDeErro(erroEnvio)}`
       }
@@ -281,8 +283,10 @@ function ItemConta({ conta, aoAlterar }) {
     await aoAlterar()
     setEditando(false)
     setErro('')
-    setAviso((atualizada.email !== conta.email
-      ? 'Dados atualizados. O novo email será usado para entrar no sistema. Se necessário, use Reenviar acesso.'
+    setAviso((emailMudou
+      ? conta.email
+        ? 'Dados atualizados. O novo email será usado para entrar no sistema. Se necessário, use Reenviar acesso.'
+        : 'Email cadastrado. O paciente poderá entrar no sistema depois de receber o acesso.'
       : `Dados do ${tipo} atualizados.`) + avisoEnvio)
   }
 
@@ -297,14 +301,14 @@ function ItemConta({ conta, aoAlterar }) {
             </div>
             <div className={estilos.meta}>
               {conta.profissao && <span>{conta.profissao}</span>}
-              <span>{conta.email}</span>
+              {conta.email && <span>{conta.email}</span>}
               <span>Criada em {formatarData(conta.criado_em)}</span>
               {conta.ultimo_login_em && <span>Último acesso: {formatarDataHora(conta.ultimo_login_em)}</span>}
             </div>
           </div>
         </div>
         <div className={ui.acoes}>
-          {conta.ativo && (
+          {conta.ativo && conta.email && (
             <button type="button" className={cn(ui.botaoSecundario, ui.botaoPequeno)} onClick={reenviar} disabled={ocupado}>
               <MailCheck size={14} aria-hidden="true" />
               Reenviar acesso
@@ -353,7 +357,8 @@ function FormularioEdicaoConta({ conta, aoSalvar, aoCancelar }) {
   const ehParceiro = conta.tipo_usuario === 'parceiro'
   const tipo = TIPOS_CONTA[conta.tipo_usuario].singular
   const [nome, setNome] = useState(conta.nome)
-  const [email, setEmail] = useState(conta.email)
+  const [email, setEmail] = useState(conta.email || '')
+  const semAcesso = !conta.email
   const [profissao, setProfissao] = useState(conta.profissao || '')
   const [reenviarAposSalvar, setReenviarAposSalvar] = useState(true)
   const [erro, setErro] = useState('')
@@ -364,7 +369,15 @@ function FormularioEdicaoConta({ conta, aoSalvar, aoCancelar }) {
     setErro('')
     setSalvando(true)
     try {
-      await aoSalvar({ nome: nome.trim(), email: email.trim(), ...(ehParceiro ? { profissao: profissao.trim() } : {}) }, reenviarAposSalvar)
+      await aoSalvar(
+        {
+          nome: nome.trim(),
+          // Em branco = continua sem email (paciente sem acesso); o email não pode ser apagado por aqui
+          ...(email.trim() ? { email: email.trim() } : {}),
+          ...(ehParceiro ? { profissao: profissao.trim() } : {}),
+        },
+        reenviarAposSalvar,
+      )
     } catch (erroEdicao) {
       setErro(mensagemDeErro(erroEdicao))
     } finally {
@@ -382,8 +395,10 @@ function FormularioEdicaoConta({ conta, aoSalvar, aoCancelar }) {
             <input id={`editar-nome-${conta.id}`} value={nome} onChange={(evento) => setNome(evento.target.value)} required minLength={2} maxLength={120} autoFocus />
           </div>
           <div>
-            <label htmlFor={`editar-email-${conta.id}`}>Email</label>
-            <CampoEmail id={`editar-email-${conta.id}`} placeholder="voce@exemplo.com" value={email} onChange={setEmail} required maxLength={255} aria-describedby={`ajuda-email-${conta.id}`} />
+            <label htmlFor={`editar-email-${conta.id}`}>
+              Email{semAcesso && <span className="font-normal text-texto-suave"> (opcional)</span>}
+            </label>
+            <CampoEmail id={`editar-email-${conta.id}`} placeholder="voce@exemplo.com" value={email} onChange={setEmail} required={!semAcesso} maxLength={255} aria-describedby={`ajuda-email-${conta.id}`} />
           </div>
           {ehParceiro && (
             <div>
@@ -392,10 +407,14 @@ function FormularioEdicaoConta({ conta, aoSalvar, aoCancelar }) {
             </div>
           )}
         </div>
-        <p id={`ajuda-email-${conta.id}`} className={ui.ajuda}>O email é usado para entrar no sistema e receber os dados de acesso.</p>
+        <p id={`ajuda-email-${conta.id}`} className={ui.ajuda}>
+          {semAcesso
+            ? 'Este paciente não acessa o sistema. Ao cadastrar um email, ele pode receber o acesso.'
+            : 'O email é usado para entrar no sistema e receber os dados de acesso.'}
+        </p>
         <label className={estilos.opcaoCheck}>
           <input type="checkbox" checked={reenviarAposSalvar} onChange={(evento) => setReenviarAposSalvar(evento.target.checked)} />
-          Enviar novos dados de acesso se o email for alterado
+          {semAcesso ? 'Enviar os dados de acesso ao cadastrar o email' : 'Enviar novos dados de acesso se o email for alterado'}
         </label>
         <Alerta tipo="erro">{erro}</Alerta>
         <div className={ui.acoes}>
