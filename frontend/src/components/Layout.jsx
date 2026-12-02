@@ -102,6 +102,10 @@ export default function Layout() {
           </NavLink>
           {ehMedico && (
             <>
+              <NavLink to="/financeiro" className={classeLink}>
+                <Wallet size={18} aria-hidden="true" />
+                Financeiro
+              </NavLink>
               <NavLink to="/pacientes" className={classeLink}>
                 <Users size={18} aria-hidden="true" />
                 Pacientes

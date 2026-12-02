@@ -12,6 +12,36 @@ const formatoDataPorExtenso = new Intl.DateTimeFormat('pt-BR', { weekday: 'long'
 export const formatarData = (iso) => (iso ? formatoData.format(new Date(iso)) : '')
 export const formatarDataHora = (iso) => (iso ? formatoDataHora.format(new Date(iso)) : '')
 export const formatarHora = (iso) => (iso ? formatoHora.format(new Date(iso)) : '')
+
+const formatoMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const formatoMoedaCompacta = new Intl.NumberFormat('pt-BR', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+const formatoMesAno = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+const formatoMesCurto = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
+
+/** "1234.5" -> "R$ 1.234,50". Use para qualquer valor em reais vindo da API. */
+export const formatarMoeda = (valor) => formatoMoeda.format(Number(valor) || 0)
+
+/** "12480" -> "R$ 12,5 mil". Para espaços estreitos, como o centro do gráfico de rosca. */
+export const formatarMoedaCompacta = (valor) => `R$ ${formatoMoedaCompacta.format(Number(valor) || 0)}`
+
+/** "2026-12" ou "2026-12-01" -> "dezembro de 2026". Sem depender do fuso. */
+export function formatarMesAno(chave) {
+  if (!chave) return ''
+  const [ano, mes] = String(chave).split('-').map(Number)
+  return formatoMesAno.format(new Date(ano, mes - 1, 1))
+}
+
+/** "2026-12" -> "Dez". Maiúscula, como nos rótulos do gráfico. */
+export function rotuloMesCurto(chave) {
+  if (!chave) return ''
+  const [ano, mes] = String(chave).split('-').map(Number)
+  const rotulo = formatoMesCurto.format(new Date(ano, mes - 1, 1)).replace('.', '')
+  return rotulo.charAt(0).toUpperCase() + rotulo.slice(1)
+}
+
 /** "quarta-feira, 26 de novembro". Recebe um Date (ex.: o de useAgora), não uma string ISO. */
 export const formatarDataPorExtenso = (data) => formatoDataPorExtenso.format(data)
 

@@ -7,6 +7,7 @@ import { useAuth } from './contexts/AuthContext'
 import { DefinirSenha, EsqueciSenha, Login, RotasAcessoVisitante } from '@/features/Acesso'
 import { Acompanhamento, Acompanhamentos } from '@/features/Acompanhamento'
 import { Usuarios } from '@/features/Contas'
+import { Financeiro } from '@/features/Financeiro'
 import { Painel } from '@/features/Painel'
 
 /** Login e "esqueci minha senha": quem já está logado vai direto para o painel. */
@@ -41,6 +42,7 @@ export default function App() {
           </Route>
 
           <Route element={<RotaProtegida tipos={['medico']} />}>
+            <Route path="/financeiro" element={<Financeiro />} />
             <Route path="/pacientes" element={<Usuarios tipo="paciente" />} />
             <Route path="/parceiros" element={<Usuarios tipo="parceiro" />} />
             <Route path="/colaboradores" element={<Usuarios tipo="colaborador" />} />
