@@ -93,7 +93,7 @@ export default function Layout() {
         </NavLink>
 
         <nav
-          className="grid flex-1 content-start gap-[0.2rem] ate-900:order-3 ate-900:flex ate-900:basis-full ate-900:gap-1 ate-900:overflow-x-auto"
+          className="grid flex-1 content-start gap-[0.2rem] ate-900:order-3 ate-900:flex ate-900:basis-full ate-900:gap-1 ate-900:overflow-x-auto ate-900:overflow-y-hidden"
           aria-label="Principal"
         >
           <NavLink to="/painel" className={classeLink}>

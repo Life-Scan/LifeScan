@@ -1,6 +1,6 @@
-import { CalendarClock, CalendarDays, ChevronDown, CircleCheck, ClipboardList, Clock, FileText, LayoutGrid, SlidersHorizontal, TriangleAlert, Users } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronDown, CircleCheck, ClipboardList, Clock, FileText, TriangleAlert, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 import { consentimentoLgpd, revogarConsentimentoLgpd } from '@/services/data/auth'
 import { obterPendencias } from '@/services/data/painel'
@@ -29,16 +29,8 @@ export default function Painel() {
   const { usuario, ehMedico, ehPaciente, ehColaborador } = useAuth()
   const { dados, erro, carregando, atualizar } = useAtualizacaoPeriodica(obterPendencias)
   const agora = useAgora()
-  const [parametros, setParametros] = useSearchParams()
-  const temAbas = ehMedico || ehPaciente
-  const abaParam = parametros.get('aba')
-  const abaAtual = ehColaborador ? 'acoes' : !temAbas ? 'dashboards' : abaParam === 'acoes' ? 'acoes' : 'dashboards'
-  const resumo = dados ? resumoDoPainel(dados, !temAbas) : null
-
-  function irParaAba(id) {
-    setAberto(false)
-    setParametros(id === 'dashboards' ? {} : { aba: id }, { replace: true })
-  }
+  const resumosNoCorpo = ehMedico || ehPaciente
+  const resumo = dados ? resumoDoPainel(dados, !resumosNoCorpo) : null
   // Gaveta de cada resumo: um aberto por vez. "aberturas" remonta o conteúdo a cada abertura, para os
   // itens entrarem em sequência de novo; ao fechar ele continua montado, para a animação de saída.
   const [selecionado, setSelecionado] = useState(null)
@@ -61,7 +53,7 @@ export default function Painel() {
   useEffect(() => {
     if (!aberto) return undefined
     function aoClicarFora(evento) {
-      if (!refResumos.current?.contains(evento.target)) setAberto(false)
+      if (refResumos.current && !refResumos.current.contains(evento.target)) setAberto(false)
     }
     function aoTeclar(evento) {
       if (evento.key !== 'Escape') return
@@ -96,10 +88,10 @@ export default function Painel() {
             <p className={estilos.subtituloFaixa}>{resumo?.frase ?? subtitulo}</p>
           </div>
         </div>
-        {!temAbas && abaAtual === 'dashboards' && carregando && !dados && (
+        {!resumosNoCorpo && !ehColaborador && carregando && !dados && (
           <ResumosCarregando quantidade={ehMedico ? 3 : ehPaciente ? 4 : ehColaborador ? 0 : 2} />
         )}
-        {!temAbas && abaAtual === 'dashboards' && resumo && (
+        {!resumosNoCorpo && resumo && (
           <div ref={refResumos} className={cn(estilos.resumos, 'animate-entrar')} style={{ '--colunas': resumo.itens.length }}>
             {resumo.itens.map((item) => {
               const estaAberto = aberto && selecionado === item.id
@@ -115,41 +107,12 @@ export default function Painel() {
         )}
       </Faixa>
 
-      {temAbas && (
-        <div className={estilos.abas} role="tablist" aria-label="Visões do painel">
-          <button
-            type="button"
-            role="tab"
-            id="aba-painel-dashboards"
-            aria-selected={abaAtual === 'dashboards'}
-            aria-controls="conteudo-painel-dashboards"
-            className={abaAtual === 'dashboards' ? estilos.abaAtiva : estilos.aba}
-            onClick={() => irParaAba('dashboards')}
-          >
-            <LayoutGrid size={16} aria-hidden="true" />
-            Dashboards
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="aba-painel-acoes"
-            aria-selected={abaAtual === 'acoes'}
-            aria-controls="conteudo-painel-acoes"
-            className={abaAtual === 'acoes' ? estilos.abaAtiva : estilos.aba}
-            onClick={() => irParaAba('acoes')}
-          >
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            Ações
-          </button>
-        </div>
-      )}
-
       <ErroCarregamento erro={erro} />
 
-      {abaAtual === 'dashboards' && (
-        <div id="conteudo-painel-dashboards" role={temAbas ? 'tabpanel' : undefined} aria-labelledby={temAbas ? 'aba-painel-dashboards' : undefined} className={estilos.pilha}>
+      {(resumosNoCorpo || dados?.tipo_usuario === 'parceiro') && (
+        <div className={estilos.pilha}>
           {dados?.tipo_usuario === 'parceiro' && <PainelParceiro />}
-          {temAbas && carregando && !dados && (
+          {resumosNoCorpo && carregando && !dados && (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4" role="status">
               <span className="visualmente-oculto">Carregando os resumos…</span>
               {Array.from({ length: ehMedico ? 3 : 4 }, (_, indice) => (
@@ -163,8 +126,8 @@ export default function Painel() {
               ))}
             </div>
           )}
-          {temAbas && resumo && resumo.itens.length > 0 && (
-            <>
+          {resumosNoCorpo && resumo && resumo.itens.length > 0 && (
+            <div ref={refResumos} className={estilos.pilha}>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
                 {resumo.itens.map((item) => {
                   const Icone = item.icone
@@ -172,6 +135,7 @@ export default function Painel() {
                   return (
                     <button
                       key={item.id}
+                      id={`resumo-${item.id}`}
                       type="button"
                       aria-expanded={estaAberto}
                       aria-controls={`painel-dashboard-${item.id}`}
@@ -214,13 +178,13 @@ export default function Painel() {
                   </Secao>
                 )
               })()}
-            </>
+            </div>
           )}
         </div>
       )}
 
-      {abaAtual === 'acoes' && (
-        <div id="conteudo-painel-acoes" role={temAbas ? 'tabpanel' : undefined} aria-labelledby={temAbas ? 'aba-painel-acoes' : undefined} className={estilos.pilha}>
+      {(ehMedico || ehPaciente || ehColaborador) && (
+        <div className={estilos.pilha}>
           {ehMedico && <FormularioConta aoCriar={atualizar} />}
           {(ehMedico || ehColaborador) && <AgendaConsultas />}
           {dados?.tipo_usuario === 'paciente' && (
