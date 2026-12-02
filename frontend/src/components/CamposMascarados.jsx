@@ -76,13 +76,18 @@ function CampoTemporal({
     onChange(iso)
   }
 
-  // Calendário do navegador: o valor do input nativo (date / datetime-local) já é o ISO que o campo emite
+  // Calendário do navegador: o valor do input nativo (date / datetime-local) já é o ISO que o campo emite.
+  // Não mover o foco para `entrada` aqui: no datetime-local o navegador dispara onChange a cada clique
+  // (dia, hora, minuto), e trocar o foco fecharia o seletor antes de escolher a hora/minuto.
   function aoEscolherNoCalendario(evento) {
     const iso = evento.target.value
-    if (!iso) return
+    if (!iso) {
+      setRascunho({ texto: '', valorBase: '' })
+      onChange('')
+      return
+    }
     setRascunho({ texto: isoParaBr(iso), valorBase: iso })
     onChange(iso)
-    entrada.current?.focus()
   }
 
   function abrirCalendario() {
