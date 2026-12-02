@@ -1,4 +1,4 @@
-import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sparkles, Sun, Users } from 'lucide-react'
+import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sparkles, Sun, Users, Wallet } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
