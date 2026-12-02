@@ -30,7 +30,7 @@ export default function AbaConsultas({ consultas, acompanhamento, ehMedico, edit
       titulo: 'Excluir consulta',
       mensagem: `Excluir o registro de ${ROTULOS_TIPO_CONSULTA[consulta.tipo]} de ${formatarDataHora(consulta.data)} e suas prescrições?`,
       rotuloConfirmar: 'Excluir',
-      perigoso: true,
+      perigo: true,
     })
     if (!ok) return
     setErroLista('')

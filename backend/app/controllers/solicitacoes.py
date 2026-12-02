@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import case, select
+from sqlalchemy import case, select, update
 from sqlalchemy.orm import Session
 
 from app.core.deps import (
@@ -14,6 +14,7 @@ from app.core.deps import (
 from app.db.base import agora_utc
 from app.db.sessao import obter_sessao
 from app.models.acompanhamento import Acompanhamento
+from app.models.documento import Documento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao, TipoSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
 from app.views.solicitacao import SolicitacaoEntrada, SolicitacaoSaida
@@ -87,17 +88,62 @@ def listar_solicitacoes(
     return paginar(sessao, consulta.order_by(Solicitacao.prazo, Solicitacao.id), paginacao)
 
 
-def _obter_solicitacao_pendente_do_medico(
+def _obter_solicitacao_do_medico(
     solicitacao_id: int, medico: Usuario, sessao: Session
-) -> Solicitacao:
+) -> tuple[Solicitacao, Acompanhamento]:
     solicitacao = sessao.get(Solicitacao, solicitacao_id)
     if solicitacao is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Solicitação não encontrada.")
     acompanhamento = carregar_acompanhamento_com_acesso(sessao, medico, solicitacao.acompanhamento_id)
     garantir_acompanhamento_editavel(acompanhamento)
+    return solicitacao, acompanhamento
+
+
+def _obter_solicitacao_pendente_do_medico(
+    solicitacao_id: int, medico: Usuario, sessao: Session
+) -> Solicitacao:
+    solicitacao, _ = _obter_solicitacao_do_medico(solicitacao_id, medico, sessao)
     if solicitacao.status != StatusSolicitacao.pendente:
         raise HTTPException(status.HTTP_409_CONFLICT, "Esta solicitação não está mais pendente.")
     return solicitacao
+
+
+@router.put("/requests/{solicitacao_id}", response_model=SolicitacaoSaida)
+def editar_solicitacao(
+    solicitacao_id: int,
+    dados: SolicitacaoEntrada,
+    medico: Usuario = Depends(exigir_tipo(TipoUsuario.medico)),
+    sessao: Session = Depends(obter_sessao),
+) -> Solicitacao:
+    """O médico corrige tipo, descrição, prazo ou destinatário de uma solicitação ainda pendente."""
+    solicitacao, acompanhamento = _obter_solicitacao_do_medico(solicitacao_id, medico, sessao)
+    if solicitacao.status != StatusSolicitacao.pendente:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Só é possível editar solicitações pendentes.")
+    # Um prazo já vencido pode ficar como está; um prazo novo precisa ser futuro
+    if dados.prazo != solicitacao.prazo and dados.prazo <= agora_utc():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "O prazo deve ser uma data futura.")
+
+    solicitacao.destinatario_id = _resolver_destinatario(sessao, acompanhamento, dados)
+    solicitacao.tipo = dados.tipo
+    solicitacao.descricao = dados.descricao
+    solicitacao.prazo = dados.prazo
+    sessao.commit()
+    sessao.refresh(solicitacao)
+    return solicitacao
+
+
+@router.delete("/requests/{solicitacao_id}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_solicitacao(
+    solicitacao_id: int,
+    medico: Usuario = Depends(exigir_tipo(TipoUsuario.medico)),
+    sessao: Session = Depends(obter_sessao),
+) -> None:
+    """O médico apaga a solicitação, em qualquer situação. Documentos enviados para ela ficam no
+    acompanhamento, só sem o vínculo."""
+    solicitacao, _ = _obter_solicitacao_do_medico(solicitacao_id, medico, sessao)
+    sessao.execute(update(Documento).where(Documento.solicitacao_id == solicitacao.id).values(solicitacao_id=None))
+    sessao.delete(solicitacao)
+    sessao.commit()
 
 
 @router.patch("/requests/{solicitacao_id}/complete", response_model=SolicitacaoSaida)
