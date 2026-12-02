@@ -13,6 +13,15 @@ export const estilos = {
   pilha: 'grid gap-5',
   grade: 'grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] items-start gap-5',
 
+  // Abas (mesmo padrão visual de Acompanhamento)
+  abas: 'flex gap-[0.15rem] overflow-x-auto border-b border-borda [scrollbar-width:thin]',
+  aba:
+    'inline-flex cursor-pointer items-center gap-[0.45rem] -mb-px border-0 border-b-2 border-transparent bg-transparent ' +
+    'px-[0.95rem] py-[0.65rem] text-[0.92rem] font-semibold whitespace-nowrap text-texto-suave hover:text-texto',
+  abaAtiva:
+    'inline-flex cursor-pointer items-center gap-[0.45rem] -mb-px border-0 border-b-2 border-b-primaria bg-transparent ' +
+    'px-[0.95rem] py-[0.65rem] text-[0.92rem] font-semibold whitespace-nowrap text-primaria-escura dark:text-primaria',
+
   // Faixa do topo (Painel e demais páginas): sobretítulo, título, frase de apoio e, à direita, ação ou aviso
   faixaTopo: 'flex flex-wrap items-end justify-between gap-3',
   tituloFaixa: 'mt-[0.35rem] text-[2rem] leading-[1.15] tracking-[-0.03em] ate-720:text-[1.6rem]',

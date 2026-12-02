@@ -1,6 +1,6 @@
-import { CalendarClock, CalendarDays, ChevronDown, CircleCheck, ClipboardList, Clock, FileText, TriangleAlert, Users } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronDown, CircleCheck, ClipboardList, Clock, FileText, LayoutGrid, SlidersHorizontal, TriangleAlert, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { consentimentoLgpd, revogarConsentimentoLgpd } from '@/services/data/auth'
 import { obterPendencias } from '@/services/data/painel'
@@ -29,7 +29,16 @@ export default function Painel() {
   const { usuario, ehMedico, ehPaciente, ehColaborador } = useAuth()
   const { dados, erro, carregando, atualizar } = useAtualizacaoPeriodica(obterPendencias)
   const agora = useAgora()
-  const resumo = dados ? resumoDoPainel(dados) : null
+  const [parametros, setParametros] = useSearchParams()
+  const temAbas = ehMedico || ehPaciente
+  const abaParam = parametros.get('aba')
+  const abaAtual = ehColaborador ? 'acoes' : !temAbas ? 'dashboards' : abaParam === 'acoes' ? 'acoes' : 'dashboards'
+  const resumo = dados ? resumoDoPainel(dados, !temAbas) : null
+
+  function irParaAba(id) {
+    setAberto(false)
+    setParametros(id === 'dashboards' ? {} : { aba: id }, { replace: true })
+  }
   // Gaveta de cada resumo: um aberto por vez. "aberturas" remonta o conteúdo a cada abertura, para os
   // itens entrarem em sequência de novo; ao fechar ele continua montado, para a animação de saída.
   const [selecionado, setSelecionado] = useState(null)
@@ -87,8 +96,10 @@ export default function Painel() {
             <p className={estilos.subtituloFaixa}>{resumo?.frase ?? subtitulo}</p>
           </div>
         </div>
-        {carregando && !dados && <ResumosCarregando quantidade={ehMedico ? 3 : ehPaciente ? 4 : ehColaborador ? 0 : 2} />}
-        {resumo && (
+        {!temAbas && abaAtual === 'dashboards' && carregando && !dados && (
+          <ResumosCarregando quantidade={ehMedico ? 3 : ehPaciente ? 4 : ehColaborador ? 0 : 2} />
+        )}
+        {!temAbas && abaAtual === 'dashboards' && resumo && (
           <div ref={refResumos} className={cn(estilos.resumos, 'animate-entrar')} style={{ '--colunas': resumo.itens.length }}>
             {resumo.itens.map((item) => {
               const estaAberto = aberto && selecionado === item.id
@@ -104,15 +115,120 @@ export default function Painel() {
         )}
       </Faixa>
 
-      {ehMedico && <FormularioConta aoCriar={atualizar} />}
-      {(ehMedico || ehColaborador) && <AgendaConsultas />}
+      {temAbas && (
+        <div className={estilos.abas} role="tablist" aria-label="Visões do painel">
+          <button
+            type="button"
+            role="tab"
+            id="aba-painel-dashboards"
+            aria-selected={abaAtual === 'dashboards'}
+            aria-controls="conteudo-painel-dashboards"
+            className={abaAtual === 'dashboards' ? estilos.abaAtiva : estilos.aba}
+            onClick={() => irParaAba('dashboards')}
+          >
+            <LayoutGrid size={16} aria-hidden="true" />
+            Dashboards
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="aba-painel-acoes"
+            aria-selected={abaAtual === 'acoes'}
+            aria-controls="conteudo-painel-acoes"
+            className={abaAtual === 'acoes' ? estilos.abaAtiva : estilos.aba}
+            onClick={() => irParaAba('acoes')}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            Ações
+          </button>
+        </div>
+      )}
 
       <ErroCarregamento erro={erro} />
-      {dados?.tipo_usuario === 'parceiro' && <PainelParceiro />}
-      {dados?.tipo_usuario === 'paciente' && (
-        <Secao id="meus-dados" titulo="Meus dados (LGPD)">
-          <CardConsentimentoLgpd />
-        </Secao>
+
+      {abaAtual === 'dashboards' && (
+        <div id="conteudo-painel-dashboards" role={temAbas ? 'tabpanel' : undefined} aria-labelledby={temAbas ? 'aba-painel-dashboards' : undefined} className={estilos.pilha}>
+          {dados?.tipo_usuario === 'parceiro' && <PainelParceiro />}
+          {temAbas && carregando && !dados && (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4" role="status">
+              <span className="visualmente-oculto">Carregando os resumos…</span>
+              {Array.from({ length: ehMedico ? 3 : 4 }, (_, indice) => (
+                <div key={indice} className="flex items-center gap-[0.85rem] rounded-raio border border-borda bg-superficie px-5 py-4 shadow-sombra" aria-hidden="true">
+                  <BlocoEsqueleto className="size-[2.6rem] shrink-0 rounded-[10px]" />
+                  <div className="grid flex-1 gap-2">
+                    <BlocoEsqueleto className="h-7 w-10" />
+                    <BlocoEsqueleto className="h-3 w-3/4" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {temAbas && resumo && resumo.itens.length > 0 && (
+            <>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+                {resumo.itens.map((item) => {
+                  const Icone = item.icone
+                  const estaAberto = aberto && selecionado === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-expanded={estaAberto}
+                      aria-controls={`painel-dashboard-${item.id}`}
+                      onClick={() => alternarResumo(item.id)}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-[0.85rem] rounded-raio border bg-superficie px-5 py-4 text-left shadow-sombra transition-[border-color,background,translate] duration-150',
+                        estaAberto
+                          ? 'border-primaria bg-primaria-suave'
+                          : 'border-borda hover:-translate-y-px hover:border-borda-forte hover:bg-superficie-suave',
+                      )}
+                    >
+                      <span className={cn(estilos.resumoIcone, tonsResumo[item.tipo])}>
+                        <Icone size={20} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[1.65rem] leading-none font-bold tabular-nums text-texto">{item.numero}</span>
+                        <span className="mt-1 block text-[0.86rem] font-medium text-texto-suave">{item.rotulo}</span>
+                      </span>
+                      <ChevronDown
+                        size={18}
+                        aria-hidden="true"
+                        className={cn('text-texto-suave transition-transform duration-200', estaAberto && 'rotate-180 text-primaria')}
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+
+              {(() => {
+                const itemSelecionado = aberto ? resumo.itens.find((item) => item.id === selecionado) : null
+                if (!itemSelecionado) return null
+                return (
+                  <Secao
+                    key={`${itemSelecionado.id}-${aberturas}`}
+                    id={`painel-dashboard-${itemSelecionado.id}`}
+                    titulo={itemSelecionado.titulo}
+                    quantidade={itemSelecionado.numero}
+                  >
+                    {itemSelecionado.conteudo}
+                  </Secao>
+                )
+              })()}
+            </>
+          )}
+        </div>
+      )}
+
+      {abaAtual === 'acoes' && (
+        <div id="conteudo-painel-acoes" role={temAbas ? 'tabpanel' : undefined} aria-labelledby={temAbas ? 'aba-painel-acoes' : undefined} className={estilos.pilha}>
+          {ehMedico && <FormularioConta aoCriar={atualizar} />}
+          {(ehMedico || ehColaborador) && <AgendaConsultas />}
+          {dados?.tipo_usuario === 'paciente' && (
+            <Secao id="meus-dados" titulo="Meus dados (LGPD)">
+              <CardConsentimentoLgpd />
+            </Secao>
+          )}
+        </div>
       )}
     </div>
   )
@@ -133,7 +249,7 @@ function fraseAtencao(quantidade) {
  * pendente ou para revisar; consultas agendadas não contam). Cada resumo traz o título e a lista que
  * a gaveta mostra ao ser aberto. Colaborador não tem resumos: null.
  */
-function resumoDoPainel(painel) {
+function resumoDoPainel(painel, naGaveta = true) {
   if (painel.tipo_usuario === 'medico') {
     const { documentos_aguardando_revisao: documentos, solicitacoes_vencidas: vencidas } = painel
     const proximas = painel.solicitacoes_proximas_do_prazo
@@ -148,7 +264,7 @@ function resumoDoPainel(painel) {
           rotulo: 'Documentos para revisar',
           tipo: 'documento',
           titulo: 'Documentos aguardando revisão',
-          conteudo: <ListaDocumentos documentos={documentos} />,
+          conteudo: <ListaDocumentos documentos={documentos} naGaveta={naGaveta} />,
         },
         {
           id: 'vencidas',
@@ -158,7 +274,7 @@ function resumoDoPainel(painel) {
           tipo: 'vencida',
           titulo: 'Solicitações vencidas',
           conteudo: (
-            <ListaSolicitacoes solicitacoes={vencidas} vazio="Nenhuma solicitação vencida." mostrarPaciente mostrarDestinatario />
+            <ListaSolicitacoes solicitacoes={vencidas} vazio="Nenhuma solicitação vencida." mostrarPaciente mostrarDestinatario naGaveta={naGaveta} />
           ),
         },
         {
@@ -174,6 +290,7 @@ function resumoDoPainel(painel) {
               vazio="Nenhuma solicitação vencendo nos próximos dias."
               mostrarPaciente
               mostrarDestinatario
+              naGaveta={naGaveta}
             />
           ),
         },
@@ -193,7 +310,7 @@ function resumoDoPainel(painel) {
           rotulo: 'Pendências',
           tipo: 'solicitacao',
           titulo: 'O que você precisa fazer',
-          conteudo: <ListaSolicitacoes solicitacoes={pendentes} vazio="Nenhuma pendência no momento." />,
+          conteudo: <ListaSolicitacoes solicitacoes={pendentes} vazio="Nenhuma pendência no momento." naGaveta={naGaveta} />,
         },
         {
           id: 'vencidas',
@@ -202,7 +319,7 @@ function resumoDoPainel(painel) {
           rotulo: 'Vencidas',
           tipo: 'vencida',
           titulo: 'Pendências vencidas',
-          conteudo: <ListaSolicitacoes solicitacoes={vencidas} vazio="Nenhuma pendência vencida." />,
+          conteudo: <ListaSolicitacoes solicitacoes={vencidas} vazio="Nenhuma pendência vencida." naGaveta={naGaveta} />,
         },
         {
           id: 'consultas-extras',
@@ -211,7 +328,7 @@ function resumoDoPainel(painel) {
           rotulo: 'Consultas extras marcadas',
           tipo: 'consulta',
           titulo: 'Consultas extras marcadas pelo médico',
-          conteudo: <ListaConsultasExtras consultas={consultasExtras} />,
+          conteudo: <ListaConsultasExtras consultas={consultasExtras} naGaveta={naGaveta} />,
         },
         {
           id: 'proximas-consultas',
@@ -220,7 +337,7 @@ function resumoDoPainel(painel) {
           rotulo: 'Consultas agendadas',
           tipo: 'consulta',
           titulo: 'Suas próximas consultas',
-          conteudo: <ListaAgendamentos agendamentos={proximas} vazio="Nenhuma consulta agendada no momento." />,
+          conteudo: <ListaAgendamentos agendamentos={proximas} vazio="Nenhuma consulta agendada no momento." naGaveta={naGaveta} />,
         },
       ],
     }
@@ -378,25 +495,30 @@ function VazioGaveta({ icone = <CircleCheck size={18} aria-hidden="true" />, chi
   )
 }
 
-function ItemSolicitacao({ solicitacao, indice, mostrarPaciente, mostrarDestinatario }) {
-  return (
-    <li
-      className={cn(
+function ItemSolicitacao({ solicitacao, indice, mostrarPaciente, mostrarDestinatario, naGaveta = true }) {
+  const classeItem = naGaveta
+    ? cn(
         solicitacao.vencida ? estilos.itemGavetaDestaque : estilos.itemGaveta,
         'transition-[background,border-color] duration-150 hover:border-menu-destaque/45 hover:bg-menu-ativo',
-      )}
-      style={atrasoEntrada(indice)}
-    >
+      )
+    : solicitacao.vencida
+      ? ui.itemListaDestaque
+      : ui.itemListaSolicitacao
+
+  return (
+    <li className={classeItem} style={naGaveta ? atrasoEntrada(indice) : undefined}>
       <Link
         to={linkAcompanhamento(solicitacao.acompanhamento.id, 'solicitacoes')}
         className="block text-inherit no-underline"
       >
         <div className={ui.cabecalhoItem}>
-          <span className={estilos.linkGaveta}>{ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}</span>
+          <span className={naGaveta ? estilos.linkGaveta : estilos.linkItem}>
+            {ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}
+          </span>
           <PrazoSolicitacao solicitacao={solicitacao} />
         </div>
-        <p className={estilos.textoGaveta}>{solicitacao.descricao}</p>
-        <div className={estilos.metaGaveta}>
+        <p className={naGaveta ? estilos.textoGaveta : estilos.textoItem}>{solicitacao.descricao}</p>
+        <div className={naGaveta ? estilos.metaGaveta : estilos.meta}>
           {mostrarPaciente && <span>{solicitacao.acompanhamento.paciente.nome}</span>}
           <span>Prazo: {formatarDataHora(solicitacao.prazo)}</span>
           {mostrarDestinatario && solicitacao.destinatario.tipo_usuario === 'parceiro' && (
@@ -410,31 +532,43 @@ function ItemSolicitacao({ solicitacao, indice, mostrarPaciente, mostrarDestinat
   )
 }
 
-function ListaSolicitacoes({ solicitacoes, vazio, ...opcoes }) {
-  if (solicitacoes.length === 0) return <VazioGaveta>{vazio}</VazioGaveta>
+function ListaSolicitacoes({ solicitacoes, vazio, naGaveta = true, ...opcoes }) {
+  if (solicitacoes.length === 0) {
+    return naGaveta ? <VazioGaveta>{vazio}</VazioGaveta> : <EstadoVazio icone={CircleCheck} titulo={vazio} />
+  }
   return (
-    <ul className={estilos.listaGaveta}>
+    <ul className={naGaveta ? estilos.listaGaveta : ui.lista}>
       {solicitacoes.map((s, indice) => (
-        <ItemSolicitacao key={s.id} solicitacao={s} indice={indice} {...opcoes} />
+        <ItemSolicitacao key={s.id} solicitacao={s} indice={indice} naGaveta={naGaveta} {...opcoes} />
       ))}
     </ul>
   )
 }
 
 /** Documentos enviados que aguardam a revisão do médico. */
-function ListaDocumentos({ documentos }) {
-  if (documentos.length === 0) return <VazioGaveta>Nenhum documento aguardando revisão.</VazioGaveta>
+function ListaDocumentos({ documentos, naGaveta = true }) {
+  if (documentos.length === 0) {
+    return naGaveta ? (
+      <VazioGaveta>Nenhum documento aguardando revisão.</VazioGaveta>
+    ) : (
+      <EstadoVazio icone={CircleCheck} titulo="Nenhum documento aguardando revisão." />
+    )
+  }
   return (
-    <ul className={estilos.listaGaveta}>
+    <ul className={naGaveta ? estilos.listaGaveta : ui.lista}>
       {documentos.map((documento, indice) => (
-        <li key={documento.id} className={estilos.itemGaveta} style={atrasoEntrada(indice)}>
+        <li
+          key={documento.id}
+          className={naGaveta ? estilos.itemGaveta : ui.itemListaDocumento}
+          style={naGaveta ? atrasoEntrada(indice) : undefined}
+        >
           <div className={ui.cabecalhoItem}>
-            <Link to={linkAcompanhamento(documento.acompanhamento.id, 'documentos')} className={estilos.linkGaveta}>
+            <Link to={linkAcompanhamento(documento.acompanhamento.id, 'documentos')} className={naGaveta ? estilos.linkGaveta : estilos.linkItem}>
               {documento.titulo}
             </Link>
             <Etiqueta variante="info">{ROTULOS_CATEGORIA[documento.categoria]}</Etiqueta>
           </div>
-          <div className={estilos.metaGaveta}>
+          <div className={naGaveta ? estilos.metaGaveta : estilos.meta}>
             <span>{documento.acompanhamento.paciente.nome}</span>
             {documento.enviado_por.id !== documento.acompanhamento.paciente.id && <span>Enviado por {documento.enviado_por.nome}</span>}
             <span>{formatarData(documento.criado_em)}</span>
@@ -446,18 +580,30 @@ function ListaDocumentos({ documentos }) {
 }
 
 /** Consultas extras que o médico marcou para o paciente. */
-function ListaConsultasExtras({ consultas }) {
+function ListaConsultasExtras({ consultas, naGaveta = true }) {
   const agora = useAgora()
-  if (consultas.length === 0) return <VazioGaveta icone={<CalendarClock size={18} aria-hidden="true" />}>Nenhuma consulta extra marcada.</VazioGaveta>
+  if (consultas.length === 0) {
+    return naGaveta ? (
+      <VazioGaveta icone={<CalendarClock size={18} aria-hidden="true" />}>Nenhuma consulta extra marcada.</VazioGaveta>
+    ) : (
+      <EstadoVazio icone={CalendarClock} titulo="Nenhuma consulta extra marcada." />
+    )
+  }
   return (
-    <ul className={estilos.listaGaveta}>
+    <ul className={naGaveta ? estilos.listaGaveta : ui.lista}>
       {consultas.map((s, indice) => (
-        <li key={s.id} className={estilos.itemGaveta} style={atrasoEntrada(indice)}>
+        <li
+          key={s.id}
+          className={naGaveta ? estilos.itemGaveta : ui.itemListaConsulta}
+          style={naGaveta ? atrasoEntrada(indice) : undefined}
+        >
           <div className={ui.cabecalhoItem}>
-            <strong className="tabular-nums text-menu-texto-forte">{formatarDataHora(s.prazo)}</strong>
+            <strong className={cn('tabular-nums', naGaveta ? 'text-menu-texto-forte' : 'text-texto')}>
+              {formatarDataHora(s.prazo)}
+            </strong>
             <Etiqueta variante="info">{formatarPrazoRelativo(s.prazo, agora)}</Etiqueta>
           </div>
-          <p className={estilos.textoGaveta}>{s.descricao}</p>
+          <p className={naGaveta ? estilos.textoGaveta : estilos.textoItem}>{s.descricao}</p>
         </li>
       ))}
     </ul>
@@ -549,18 +695,30 @@ function CardConsentimentoLgpd() {
 }
 
 /** Próximas consultas do paciente, com data, distância e observação. */
-function ListaAgendamentos({ agendamentos, vazio }) {
+function ListaAgendamentos({ agendamentos, vazio, naGaveta = true }) {
   const agora = useAgora()
-  if (agendamentos.length === 0) return <VazioGaveta icone={<CalendarDays size={18} aria-hidden="true" />}>{vazio}</VazioGaveta>
+  if (agendamentos.length === 0) {
+    return naGaveta ? (
+      <VazioGaveta icone={<CalendarDays size={18} aria-hidden="true" />}>{vazio}</VazioGaveta>
+    ) : (
+      <EstadoVazio icone={CalendarDays} titulo={vazio} />
+    )
+  }
   return (
-    <ul className={estilos.listaGaveta}>
+    <ul className={naGaveta ? estilos.listaGaveta : ui.lista}>
       {agendamentos.map((agendamento, indice) => (
-        <li key={agendamento.id} className={estilos.itemGaveta} style={atrasoEntrada(indice)}>
+        <li
+          key={agendamento.id}
+          className={naGaveta ? estilos.itemGaveta : ui.itemListaConsulta}
+          style={naGaveta ? atrasoEntrada(indice) : undefined}
+        >
           <div className={ui.cabecalhoItem}>
-            <strong className="tabular-nums text-menu-texto-forte">{formatarDataHora(agendamento.data_hora)}</strong>
+            <strong className={cn('tabular-nums', naGaveta ? 'text-menu-texto-forte' : 'text-texto')}>
+              {formatarDataHora(agendamento.data_hora)}
+            </strong>
             <Etiqueta variante="info">{formatarPrazoRelativo(agendamento.data_hora, agora)}</Etiqueta>
           </div>
-      {agendamento.observacao && <div className={estilos.metaGaveta}><span>{agendamento.observacao}</span></div>}
+          {agendamento.observacao && <div className={naGaveta ? estilos.metaGaveta : estilos.meta}><span>{agendamento.observacao}</span></div>}
         </li>
       ))}
     </ul>
@@ -573,49 +731,49 @@ function PainelParceiro() {
 
   return (
     <Secao id="pacientes-parceiro" titulo="Pacientes atribuídos" quantidade={acompanhamentos?.length ?? 0}>
-        <ErroCarregamento erro={erro} />
-        {carregando && !acompanhamentos && <EsqueletoLista avatar itens={2} texto="Carregando pacientes…" />}
-        {acompanhamentos?.length === 0 && (
-          <EstadoVazio icone={Users} titulo="Nenhum paciente atribuído">
-            Quando um médico atribuir você a um tratamento, o paciente aparece aqui.
-          </EstadoVazio>
-        )}
-        {acompanhamentos?.length > 0 && (
-          <ul className={cn(ui.lista, 'animate-entrar')}>
-            {acompanhamentos.map((acompanhamento) => (
-              <li key={acompanhamento.id} className={ui.itemLista}>
-                <div className={ui.linhaComAcoes}>
-                  <div className={ui.pessoa}>
-                    <Avatar nome={acompanhamento.paciente.nome} />
-                    <div>
-                      <div className={ui.pessoaNome}>
-                        <Link to={`/acompanhamentos/${acompanhamento.id}`} className={estilos.linkItem}>
-                          {acompanhamento.paciente.nome}
-                        </Link>
-                        <Etiqueta>{ROTULOS_PASSO[acompanhamento.passo_atual]}</Etiqueta>
-                      </div>
-                      <span className={ui.ajuda}>{acompanhamento.titulo}</span>
+      <ErroCarregamento erro={erro} />
+      {carregando && !acompanhamentos && <EsqueletoLista avatar itens={2} texto="Carregando pacientes…" />}
+      {acompanhamentos?.length === 0 && (
+        <EstadoVazio icone={Users} titulo="Nenhum paciente atribuído">
+          Quando um médico atribuir você a um tratamento, o paciente aparece aqui.
+        </EstadoVazio>
+      )}
+      {acompanhamentos?.length > 0 && (
+        <ul className={cn(ui.lista, 'animate-entrar')}>
+          {acompanhamentos.map((acompanhamento) => (
+            <li key={acompanhamento.id} className={ui.itemLista}>
+              <div className={ui.linhaComAcoes}>
+                <div className={ui.pessoa}>
+                  <Avatar nome={acompanhamento.paciente.nome} />
+                  <div>
+                    <div className={ui.pessoaNome}>
+                      <Link to={`/acompanhamentos/${acompanhamento.id}`} className={estilos.linkItem}>
+                        {acompanhamento.paciente.nome}
+                      </Link>
+                      <Etiqueta>{ROTULOS_PASSO[acompanhamento.passo_atual]}</Etiqueta>
                     </div>
-                  </div>
-                  <div className={ui.acoes}>
-                    <Link
-                      to={linkAcompanhamento(acompanhamento.id, 'anamnese')}
-                      className={cn(ui.botaoSecundario, ui.botaoPequeno)}
-                    >
-                      Ver anamnese
-                    </Link>
-                    <Link
-                      to={linkAcompanhamento(acompanhamento.id, 'documentos')}
-                      className={cn(ui.botao, ui.botaoPequeno)}
-                    >
-                      Meus envios
-                    </Link>
+                    <span className={ui.ajuda}>{acompanhamento.titulo}</span>
                   </div>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Secao>
+                <div className={ui.acoes}>
+                  <Link
+                    to={linkAcompanhamento(acompanhamento.id, 'anamnese')}
+                    className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+                  >
+                    Ver anamnese
+                  </Link>
+                  <Link
+                    to={linkAcompanhamento(acompanhamento.id, 'documentos')}
+                    className={cn(ui.botao, ui.botaoPequeno)}
+                  >
+                    Meus envios
+                  </Link>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Secao>
   )
 }
