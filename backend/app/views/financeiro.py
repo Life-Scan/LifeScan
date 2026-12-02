@@ -165,4 +165,5 @@ class PacienteCobravel(SchemaSaida):
 
     id: int
     nome: str
-    email: str
+    # Nulo para paciente sem acesso ao sistema (cadastrado sem email)
+    email: str | None
