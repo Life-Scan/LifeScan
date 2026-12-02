@@ -1,5 +1,5 @@
-/** Seletor customizado de data e hora (Popover Radix) com grade de calendário e dropdowns de hora/minuto. */
-import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+/** Seletor customizado de data e hora (Popover Radix) com calendário e controle de horário. */
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState } from 'react'
 
@@ -20,8 +20,7 @@ const MESES = [
   'Dezembro',
 ]
 const DIAS_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
-const HORAS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
-const MINUTOS = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
+const MINUTOS_RAPIDOS = ['00', '15', '30', '45']
 
 const pad2 = (n) => String(n).padStart(2, '0')
 
@@ -81,6 +80,83 @@ function mesInicialPara(valorIso, min, max) {
   return { ano: hoje.ano, mes: hoje.mes }
 }
 
+function ControleNumerico({ label, valor, maximo, onAlterar, onPasso }) {
+  const [rascunho, setRascunho] = useState(null)
+  const exibido = rascunho !== null ? rascunho : valor || '--'
+
+  function confirmarRascunho() {
+    if (rascunho === null) return
+    const digitos = rascunho.replace(/\D/g, '')
+    setRascunho(null)
+    if (!digitos) return
+    const num = Math.min(maximo, Math.max(0, Number(digitos)))
+    onAlterar(pad2(num))
+  }
+
+  return (
+    <div className="grid justify-items-center gap-0.5">
+      <button
+        type="button"
+        onClick={() => {
+          setRascunho(null)
+          onPasso(1)
+        }}
+        aria-label={`Aumentar ${label}`}
+        className="inline-grid h-5 w-11 cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-texto-suave transition-colors hover:bg-primaria-clara hover:text-primaria-escura"
+      >
+        <ChevronUp size={15} aria-hidden="true" />
+      </button>
+      <input
+        data-slot="time-segment"
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        aria-label={label}
+        value={exibido}
+        onFocus={(e) => {
+          setRascunho(valor || '')
+          requestAnimationFrame(() => e.target.select())
+        }}
+        onBlur={confirmarRascunho}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setRascunho(null)
+            onPasso(1)
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setRascunho(null)
+            onPasso(-1)
+          }
+        }}
+        onChange={(e) => {
+          const digitos = e.target.value.replace(/\D/g, '').slice(0, 2)
+          setRascunho(digitos)
+          if (digitos.length === 2) {
+            const num = Number(digitos)
+            if (num <= maximo) {
+              setRascunho(null)
+              onAlterar(pad2(num))
+            }
+          }
+        }}
+        className="h-8 w-11 rounded-[6px] border border-borda-forte bg-superficie p-0 text-center text-[0.95rem] font-semibold text-texto tabular-nums transition-colors focus:border-primaria focus:shadow-[0_0_0_2px_var(--cor-primaria-anel)] focus:outline-none"
+      />
+      <button
+        type="button"
+        onClick={() => {
+          setRascunho(null)
+          onPasso(-1)
+        }}
+        aria-label={`Diminuir ${label}`}
+        className="inline-grid h-5 w-11 cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-texto-suave transition-colors hover:bg-primaria-clara hover:text-primaria-escura"
+      >
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 export default function SeletorCalendario({
   aberto,
   aoMudarAberto,
@@ -97,10 +173,6 @@ export default function SeletorCalendario({
   const hoje = agoraLocal()
   const minData = min ? min.slice(0, 10) : ''
   const maxData = max ? max.slice(0, 10) : ''
-  const minHora = min && min.includes('T') ? min.slice(11, 13) : ''
-  const minMin = min && min.includes('T') ? min.slice(14, 16) : ''
-  const maxHora = max && max.includes('T') ? max.slice(11, 13) : ''
-  const maxMin = max && max.includes('T') ? max.slice(14, 16) : ''
 
   const dataSelecionada = valorIso ? valorIso.slice(0, 10) : ''
   const horaSelecionada = valorIso && valorIso.includes('T') ? valorIso.slice(11, 13) : ''
@@ -148,6 +220,18 @@ export default function SeletorCalendario({
     aoSelecionar(limitarDataHora(`${base}T${hh}:${mm}`, min, max))
   }
 
+  function passoHora(delta) {
+    const atual = Number(horaSelecionada || hoje.hora)
+    const proxima = (atual + delta + 24) % 24
+    escolherHora(pad2(proxima))
+  }
+
+  function passoMinuto(delta) {
+    const atual = Number(minutoSelecionado || hoje.minuto)
+    const proximo = (atual + delta + 60) % 60
+    escolherMinuto(pad2(proximo))
+  }
+
   function escolherHoje() {
     if (!comHora) {
       aoSelecionar(hoje.dataIso)
@@ -161,17 +245,6 @@ export default function SeletorCalendario({
 
   const hojeDesabilitado = Boolean((minData && hoje.dataIso < minData) || (maxData && hoje.dataIso > maxData))
   const celulas = montarGradeMes(mesVisivel.ano, mesVisivel.mes)
-  const dataRefHora = dataBaseParaHora()
-  const horaRefMin = horaSelecionada || hoje.hora
-
-  const horaDesabilitada = (hh) =>
-    Boolean((minData && dataRefHora === minData && minHora && hh < minHora) || (maxData && dataRefHora === maxData && maxHora && hh > maxHora))
-
-  const minutoDesabilitado = (mm) =>
-    Boolean(
-      (minData && dataRefHora === minData && minHora && horaRefMin === minHora && minMin && mm < minMin) ||
-        (maxData && dataRefHora === maxData && maxHora && horaRefMin === maxHora && maxMin && mm > maxMin),
-    )
 
   return (
     <Popover.Root open={aberto} onOpenChange={abrirOuFechar}>
@@ -251,49 +324,51 @@ export default function SeletorCalendario({
             </div>
 
             {comHora && (
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-borda pt-2.5">
-                <span className="flex items-center gap-1.5 text-[0.8rem] font-medium text-texto-suave">
-                  <Clock size={14} aria-hidden="true" />
-                  Horário
-                </span>
-                <div className="flex items-center gap-1">
-                  <select
-                    aria-label="Hora"
-                    value={horaSelecionada}
-                    onChange={(evento) => escolherHora(evento.target.value)}
-                    className="h-8 cursor-pointer rounded-[6px] border border-borda-forte bg-superficie px-2 text-[0.84rem] font-medium text-texto tabular-nums transition-colors hover:border-texto-suave focus:border-primaria focus:outline-none"
-                  >
-                    {!horaSelecionada && (
-                      <option value="" disabled>
-                        --
-                      </option>
-                    )}
-                    {HORAS.map((hh) => (
-                      <option key={hh} value={hh} disabled={horaDesabilitada(hh)}>
-                        {hh}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="font-semibold text-texto-suave" aria-hidden="true">
-                    :
+              <div className="mt-2.5 rounded-[8px] border border-borda bg-superficie-suave/70 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[0.8rem] font-semibold text-texto-suave">
+                    <Clock size={14} aria-hidden="true" />
+                    Horário
                   </span>
-                  <select
-                    aria-label="Minuto"
-                    value={minutoSelecionado}
-                    onChange={(evento) => escolherMinuto(evento.target.value)}
-                    className="h-8 cursor-pointer rounded-[6px] border border-borda-forte bg-superficie px-2 text-[0.84rem] font-medium text-texto tabular-nums transition-colors hover:border-texto-suave focus:border-primaria focus:outline-none"
-                  >
-                    {!minutoSelecionado && (
-                      <option value="" disabled>
-                        --
-                      </option>
-                    )}
-                    {MINUTOS.map((mm) => (
-                      <option key={mm} value={mm} disabled={minutoDesabilitado(mm)}>
-                        {mm}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1.5">
+                    <ControleNumerico
+                      label="Hora"
+                      valor={horaSelecionada}
+                      maximo={23}
+                      onAlterar={escolherHora}
+                      onPasso={passoHora}
+                    />
+                    <span className="text-[1rem] font-bold text-texto-suave" aria-hidden="true">
+                      :
+                    </span>
+                    <ControleNumerico
+                      label="Minuto"
+                      valor={minutoSelecionado}
+                      maximo={59}
+                      onAlterar={escolherMinuto}
+                      onPasso={passoMinuto}
+                    />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center justify-end gap-1 border-t border-borda/70 pt-2">
+                  {MINUTOS_RAPIDOS.map((mm) => {
+                    const ativo = minutoSelecionado === mm
+                    return (
+                      <button
+                        key={mm}
+                        type="button"
+                        onClick={() => escolherMinuto(mm)}
+                        className={cn(
+                          'cursor-pointer rounded-[5px] border-0 px-2 py-0.5 text-[0.74rem] font-medium tabular-nums transition-colors',
+                          ativo
+                            ? 'bg-primaria font-semibold text-white'
+                            : 'bg-superficie text-texto-suave hover:bg-primaria-clara hover:text-primaria-escura',
+                        )}
+                      >
+                        :{mm}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             )}
