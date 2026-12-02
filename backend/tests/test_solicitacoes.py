@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from tests.conftest import criar_solicitacao, definir_prazo
+from tests.conftest import criar_solicitacao, definir_prazo, enviar_documento
 
 
 def test_medico_cria_solicitacoes_de_todos_os_tipos(cliente, medico, acompanhamento):
@@ -84,3 +84,65 @@ def test_parceiro_nao_conclui_solicitacao(cliente, medico, parceiro, acompanhame
     solicitacao = criar_solicitacao(cliente, medico, acompanhamento)
     resposta = cliente.patch(f"/requests/{solicitacao['id']}/complete", headers=parceiro["headers"])
     assert resposta.status_code == 403
+
+
+def test_medico_edita_solicitacao_pendente(cliente, medico, acompanhamento):
+    solicitacao = criar_solicitacao(cliente, medico, acompanhamento)
+    prazo = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()
+    resposta = cliente.put(
+        f"/requests/{solicitacao['id']}",
+        json={"tipo": "outro", "descricao": "Trazer exames antigos", "prazo": prazo},
+        headers=medico["headers"],
+    )
+    assert resposta.status_code == 200, resposta.text
+    editada = resposta.json()
+    assert editada["tipo"] == "outro"
+    assert editada["descricao"] == "Trazer exames antigos"
+
+
+def test_editar_vencida_mantendo_prazo_e_prazo_novo_no_passado(cliente, medico, acompanhamento):
+    solicitacao = criar_solicitacao(cliente, medico, acompanhamento)
+    definir_prazo(solicitacao["id"], timedelta(days=-1))
+    prazo_atual = cliente.get(f"/follow-ups/{acompanhamento['id']}/requests", headers=medico["headers"]).json()[0]["prazo"]
+
+    mantendo = cliente.put(
+        f"/requests/{solicitacao['id']}",
+        json={"tipo": "exame", "descricao": "Hemograma e glicemia", "prazo": prazo_atual},
+        headers=medico["headers"],
+    )
+    assert mantendo.status_code == 200, mantendo.text
+
+    anteontem = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+    resposta = cliente.put(
+        f"/requests/{solicitacao['id']}",
+        json={"tipo": "exame", "descricao": "Hemograma", "prazo": anteontem},
+        headers=medico["headers"],
+    )
+    assert resposta.status_code == 422
+
+
+def test_nao_edita_resolvida_e_so_medico_edita(cliente, medico, paciente, acompanhamento):
+    solicitacao = criar_solicitacao(cliente, medico, acompanhamento)
+    prazo = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+    corpo = {"tipo": "exame", "descricao": "Hemograma", "prazo": prazo}
+
+    assert cliente.put(f"/requests/{solicitacao['id']}", json=corpo, headers=paciente["headers"]).status_code == 403
+
+    cliente.patch(f"/requests/{solicitacao['id']}/cancel", headers=medico["headers"])
+    assert cliente.put(f"/requests/{solicitacao['id']}", json=corpo, headers=medico["headers"]).status_code == 409
+
+
+def test_medico_exclui_solicitacao_e_documento_fica(cliente, medico, paciente, acompanhamento):
+    solicitacao = criar_solicitacao(cliente, medico, acompanhamento)
+    documento = enviar_documento(cliente, paciente, acompanhamento, solicitacao_id=solicitacao["id"])
+    assert documento.status_code == 201, documento.text
+
+    assert cliente.delete(f"/requests/{solicitacao['id']}", headers=paciente["headers"]).status_code == 403
+    assert cliente.delete(f"/requests/{solicitacao['id']}", headers=medico["headers"]).status_code == 204
+
+    lista = cliente.get(f"/follow-ups/{acompanhamento['id']}/requests", headers=medico["headers"]).json()
+    assert lista == []
+    documentos = cliente.get(f"/follow-ups/{acompanhamento['id']}/documents", headers=medico["headers"]).json()
+    itens = documentos["itens"] if isinstance(documentos, dict) else documentos
+    assert [d["solicitacao_id"] for d in itens] == [None]
+    assert cliente.delete(f"/requests/{solicitacao['id']}", headers=medico["headers"]).status_code == 404

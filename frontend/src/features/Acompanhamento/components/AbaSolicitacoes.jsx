@@ -1,8 +1,14 @@
-import { Ban, Check, ClipboardList, ClipboardPlus, Plus, Upload } from 'lucide-react'
+import { Ban, Check, ClipboardList, ClipboardPen, ClipboardPlus, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 
 import { mensagemDeErro } from '@/services/api/cliente'
-import { cancelarSolicitacao, concluirSolicitacao, criarSolicitacao } from '@/services/data/solicitacoes'
+import {
+  cancelarSolicitacao,
+  concluirSolicitacao,
+  criarSolicitacao,
+  editarSolicitacao,
+  excluirSolicitacao,
+} from '@/services/data/solicitacoes'
 import { useConfirmar } from '@/components/Confirmacao'
 import { CampoDataHora } from '@/components/CamposMascarados'
 import ListaSuave from '@/components/ListaSuave'
@@ -50,6 +56,9 @@ export default function AbaSolicitacoes({
   const agora = useAgora()
   const confirmar = useConfirmar()
   const [formularioAberto, setFormularioAberto] = useState(false)
+  // Solicitação em edição (null = nenhuma). Continua preenchida ao fechar, para a saída animada manter o texto
+  const [editando, setEditando] = useState(null)
+  const [edicaoAberta, setEdicaoAberta] = useState(false)
   const [erro, setErro] = useState('')
 
   // Pendentes primeiro (por prazo); depois as resolvidas
@@ -97,6 +106,22 @@ export default function AbaSolicitacoes({
         />
       </Modal>
 
+      <Modal aberto={edicaoAberta} aoFechar={() => setEdicaoAberta(false)} icone={ClipboardPen} titulo="Editar solicitação">
+        {editando && (
+          <FormularioSolicitacao
+            key={editando.id}
+            solicitacao={editando}
+            acompanhamento={acompanhamento}
+            parceiros={parceiros}
+            aoConcluir={async () => {
+              setEdicaoAberta(false)
+              await atualizar()
+            }}
+            aoCancelar={() => setEdicaoAberta(false)}
+          />
+        )}
+      </Modal>
+
       <Alerta tipo="erro">{erro}</Alerta>
 
       {ordenadas.length === 0 ? (
@@ -131,7 +156,7 @@ export default function AbaSolicitacoes({
                   {solicitacao.atendida_em && <span>Atendida em {formatarDataHora(solicitacao.atendida_em)}</span>}
                 </div>
 
-                {pendente && editavel && (
+                {editavel && (pendente || ehMedico) && (
                   <div className={`${ui.acoes} ${estilos.acoesItem}`}>
                     {!ehMedico && paraMim && TIPOS_COM_ENVIO.includes(solicitacao.tipo) && (
                       <button
@@ -151,7 +176,7 @@ export default function AbaSolicitacoes({
                         Esta solicitação é para {solicitacao.destinatario.nome}; você não precisa fazer nada.
                       </span>
                     )}
-                    {ehMedico && (
+                    {ehMedico && pendente && (
                       <>
                         <button
                           type="button"
@@ -177,7 +202,36 @@ export default function AbaSolicitacoes({
                           <Ban size={14} aria-hidden="true" />
                           Cancelar
                         </button>
+                        <button
+                          type="button"
+                          className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+                          onClick={() => {
+                            setEditando(solicitacao)
+                            setEdicaoAberta(true)
+                          }}
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                          Editar
+                        </button>
                       </>
+                    )}
+                    {ehMedico && (
+                      <button
+                        type="button"
+                        className={cn(ui.botaoPerigo, ui.botaoPequeno)}
+                        onClick={() =>
+                          executar(() => excluirSolicitacao(solicitacao.id), {
+                            titulo: 'Excluir esta solicitação?',
+                            mensagem: `"${ROTULOS_TIPO_SOLICITACAO[solicitacao.tipo]}" para ${solicitacao.destinatario.nome} será apagada. Documentos enviados para ela continuam no acompanhamento. Esta ação não pode ser desfeita.`,
+                            rotuloConfirmar: 'Excluir solicitação',
+                            rotuloCancelar: 'Voltar',
+                            perigo: true,
+                          })
+                        }
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        Excluir
+                      </button>
                     )}
                   </div>
                 )}
@@ -190,12 +244,14 @@ export default function AbaSolicitacoes({
   )
 }
 
-function FormularioSolicitacao({ acompanhamento, parceiros, aoConcluir, aoCancelar }) {
+/** Cria uma solicitação ou, com `solicitacao`, edita uma pendente. */
+function FormularioSolicitacao({ solicitacao, acompanhamento, parceiros, aoConcluir, aoCancelar }) {
   const agora = useAgora()
-  const [tipo, setTipo] = useState('exame')
-  const [destinatarioId, setDestinatarioId] = useState(String(acompanhamento.paciente.id))
-  const [descricao, setDescricao] = useState('')
-  const [prazo, setPrazo] = useState(() => paraCampoDataHora(new Date(Date.now() + 7 * 86_400_000)))
+  const [tipo, setTipo] = useState(solicitacao?.tipo ?? 'exame')
+  const [destinatarioId, setDestinatarioId] = useState(String(solicitacao?.destinatario.id ?? acompanhamento.paciente.id))
+  const [descricao, setDescricao] = useState(solicitacao?.descricao ?? '')
+  const [prazoOriginal] = useState(() => (solicitacao ? paraCampoDataHora(new Date(solicitacao.prazo)) : null))
+  const [prazo, setPrazo] = useState(() => prazoOriginal ?? paraCampoDataHora(new Date(Date.now() + 7 * 86_400_000)))
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -212,12 +268,14 @@ function FormularioSolicitacao({ acompanhamento, parceiros, aoConcluir, aoCancel
     setErro('')
     setEnviando(true)
     try {
-      await criarSolicitacao(acompanhamento.id, {
+      const dadosSolicitacao = {
         tipo,
         descricao,
         prazo: campoDataHoraParaIso(prazo),
         destinatario_id: Number(destinatarioId),
-      })
+      }
+      if (solicitacao) await editarSolicitacao(solicitacao.id, dadosSolicitacao)
+      else await criarSolicitacao(acompanhamento.id, dadosSolicitacao)
       await aoConcluir()
     } catch (erroEnvio) {
       setErro(mensagemDeErro(erroEnvio))
@@ -260,7 +318,8 @@ function FormularioSolicitacao({ acompanhamento, parceiros, aoConcluir, aoCancel
           <CampoDataHora
             id="solicitacao-prazo"
             value={prazo}
-            min={paraCampoDataHora(agora)}
+            // Na edição, um prazo já vencido pode ficar como está; um prazo novo precisa ser futuro
+            min={prazo === prazoOriginal ? undefined : paraCampoDataHora(agora)}
             onChange={setPrazo}
             required
           />
@@ -291,7 +350,7 @@ function FormularioSolicitacao({ acompanhamento, parceiros, aoConcluir, aoCancel
       )}
       <div className={ui.acoes}>
         <button type="submit" className={ui.botao} disabled={enviando}>
-          {enviando ? 'Salvando…' : 'Criar solicitação'}
+          {enviando ? 'Salvando…' : solicitacao ? 'Salvar alterações' : 'Criar solicitação'}
         </button>
         <button type="button" className={ui.botaoSecundario} onClick={aoCancelar} disabled={enviando}>
           Cancelar
