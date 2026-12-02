@@ -13,6 +13,7 @@ from app.controllers import (
     auth,
     consultas,
     documentos,
+    financeiro,
     ia,
     linha_do_tempo,
     painel,
@@ -75,6 +76,7 @@ def criar_app() -> FastAPI:
         ia,
         linha_do_tempo,
         painel,
+        financeiro,
     ):
         app.include_router(modulo.router)
 

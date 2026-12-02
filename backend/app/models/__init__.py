@@ -10,6 +10,7 @@ from app.models.consulta import Consulta, Prescricao, TipoConsulta
 from app.models.registro_acesso import RegistroAcesso
 from app.models.documento import CategoriaDocumento, Documento, StatusDocumento
 from app.models.exclusao_arquivo import ExclusaoArquivo
+from app.models.financeiro import FormaPagamento, Procedimento, Recebimento, SituacaoRecebimento, StatusRecebimento
 from app.models.solicitacao import Solicitacao, StatusSolicitacao, TipoSolicitacao
 from app.models.usuario import TipoUsuario, Usuario
 
@@ -25,14 +26,19 @@ __all__ = [
     "Consulta",
     "Documento",
     "ExclusaoArquivo",
+    "FormaPagamento",
     "PassoAcompanhamento",
     "Prescricao",
+    "Procedimento",
+    "Recebimento",
     "RegistroAcesso",
     "Sexo",
+    "SituacaoRecebimento",
     "Solicitacao",
     "StatusAcompanhamento",
     "StatusAgendamento",
     "StatusDocumento",
+    "StatusRecebimento",
     "StatusSolicitacao",
     "TipoConsulta",
     "TipoSolicitacao",

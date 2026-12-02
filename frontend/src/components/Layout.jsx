@@ -1,4 +1,4 @@
-import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sun, Users } from 'lucide-react'
+import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sun, Users, Wallet } from 'lucide-react'
 import { Suspense } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
@@ -64,6 +64,10 @@ export default function Layout() {
           </NavLink>
           {ehMedico && (
             <>
+              <NavLink to="/financeiro" className={classeLink}>
+                <Wallet size={18} aria-hidden="true" />
+                Financeiro
+              </NavLink>
               <NavLink to="/pacientes" className={classeLink}>
                 <Users size={18} aria-hidden="true" />
                 Pacientes
