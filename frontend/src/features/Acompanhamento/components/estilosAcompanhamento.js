@@ -32,11 +32,11 @@ export const estilos = {
     '[&_strong]:font-semibold [&_strong]:text-menu-texto-forte',
   descricao: 'mt-[0.6rem] max-w-[72ch] text-menu-texto',
 
-  // Passo atual: três etapas em linha, ligadas por um traço (ver passos abaixo)
-  passoCartao: 'grid gap-3',
-  passoLinha: 'flex flex-wrap items-center gap-[0.9rem]',
+  // Cabeçalho fixo; as etapas seguem em uma linha com rolagem horizontal.
+  passoCartao: 'grid min-w-0 gap-3',
+  passoLinha: 'flex items-center justify-between gap-3',
   rotuloPasso: 'text-[0.8rem] font-semibold tracking-[0.04em] text-texto-suave uppercase',
-  passos: 'm-0 flex list-none flex-wrap items-center p-0 ate-720:flex-nowrap',
+  passos: 'm-0 flex w-full min-w-0 list-none flex-nowrap items-center overflow-x-auto overscroll-x-contain px-0 pt-1 pb-3 [scrollbar-width:thin]',
 
   // Abas
   abas: 'flex gap-[0.15rem] overflow-x-auto border-b border-borda [scrollbar-width:thin]',
@@ -108,7 +108,7 @@ export const iconesEvento = {
  * botão e do número. O traço antes da etapa fica verde quando a anterior já foi concluída.
  */
 const BOTAO_PASSO =
-  'inline-flex items-center gap-[0.45rem] rounded-full border py-[0.3rem] pr-[0.8rem] pl-[0.35rem] text-[0.88rem] font-semibold ' +
+  'inline-flex items-center gap-[0.45rem] whitespace-nowrap rounded-full border py-[0.3rem] pr-[0.8rem] pl-[0.35rem] text-[0.88rem] font-semibold ' +
   // Mudar de etapa: as cores do botão, do número e do traço passam de um estado para o outro
   'transition-[border-color,background-color,color] duration-200 ease-[ease] ' +
   'ate-720:gap-[0.3rem] ate-720:py-[0.25rem] ate-720:pr-[0.6rem] ate-720:pl-[0.3rem] ate-720:text-[0.8rem]'
@@ -120,7 +120,7 @@ const BOTAO_PASSO_CLICAVEL = 'cursor-pointer'
 const HOVER_PASSO = 'hover:not-disabled:border-primaria hover:not-disabled:text-primaria-escura'
 
 export const passo = {
-  item: 'flex items-center',
+  item: 'flex shrink-0 items-center',
   traco:
     "before:h-[2px] before:w-[1.75rem] before:content-[''] before:transition-[background-color] before:duration-200 ate-720:before:w-3",
   tracoCor: { feito: 'before:bg-primaria', pendente: 'before:bg-borda-forte' },
