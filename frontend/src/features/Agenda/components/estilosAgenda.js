@@ -92,12 +92,14 @@ export const agendaEstilos = {
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primaria',
   legendaDia: 'flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.78rem] text-texto-suave',
 
-  // Hora atual: rótulo "Agora" na coluna das horas e a linha vermelha sobre a célula
+  // Hora atual: pílula com a hora na coluna das horas e um fio sobre a célula, na cor da marca
   agora: 'pointer-events-none absolute inset-x-0 z-10 flex -translate-y-1/2 items-center',
-  // Fundo branco: cobre o número da hora quando os dois coincidem
-  agoraRotulo:
-    'mr-1.5 w-[calc(4rem-0.375rem)] bg-superficie text-right text-[0.68rem] leading-4 font-bold uppercase ' +
-    'tracking-[0.04em] text-perigo ate-720:w-[calc(3.4rem-0.375rem)]',
+  agoraColuna: 'flex w-16 shrink-0 justify-end pr-1.5 ate-720:w-[3.4rem]',
+  // Fundo sólido + anel: cobre o número da hora quando os dois coincidem
+  agoraPilula:
+    'rounded-full bg-primaria px-1.5 py-px text-[0.7rem] leading-4 font-bold text-white tabular-nums ' +
+    'shadow-[0_0_0_3px_var(--cor-superficie),0_0_0_5px_var(--cor-primaria-anel)]',
+  agoraFio: 'h-px flex-1 bg-primaria/60',
 }
 
 const CELULA =
