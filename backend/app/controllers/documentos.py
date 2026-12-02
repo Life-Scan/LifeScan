@@ -1,6 +1,8 @@
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import (
     carregar_acompanhamento_com_acesso,
@@ -23,14 +25,20 @@ from app.views.documento import (
     TextoDocumentoSaida,
 )
 from app.views.paginacao import Pagina, Paginacao, paginar, paginar_lista
-from sqlalchemy.orm import selectinload
-from app.services.armazenamento import confirmar_ou_remover, remover_do_disco, salvar_upload
+from app.views.qualidade_imagem import QualidadeImagemSaida
+from app.services.armazenamento import (
+    caminho_do_arquivo,
+    confirmar_ou_remover,
+    remover_do_disco,
+    salvar_upload,
+)
 from app.services.busca_documentos import buscar_em_documento, obter_extracao, termos_de_busca
 from app.services.extracao_texto import (
     ErroArquivoInvalido,
     ErroComponenteIndisponivel,
     ErroFormatoNaoSuportado,
 )
+from app.services.qualidade_imagem import ErroImagemInvalida, verificar_qualidade
 
 router = APIRouter(tags=["Documentos"])
 
@@ -160,6 +168,22 @@ def listar_documentos(
     return paginar_lista(itens, paginacao)
 
 
+def _qualidade_da_foto(documento: Documento) -> QualidadeImagemSaida | None:
+    """Mede a legibilidade da foto na mesma leitura que extrai o texto.
+
+    Só imagens passam pelo componente de qualidade: um PDF, mesmo escaneado,
+    não tem uma foto única para medir. Falha da IA não impede a leitura.
+    """
+    if not documento.arquivo.tipo_mime.startswith("image/"):
+        return None
+    try:
+        conteudo = caminho_do_arquivo(documento.arquivo).read_bytes()
+        return QualidadeImagemSaida.model_validate(asdict(verificar_qualidade(conteudo)))
+    except (OSError, ErroImagemInvalida, ErroComponenteIndisponivel):
+        # A qualidade é um aviso: falhar aqui nunca pode impedir a leitura do texto.
+        return None
+
+
 @router.get("/documents/{documento_id}/text", response_model=TextoDocumentoSaida)
 def ler_texto_documento(
     documento_id: int,
@@ -169,7 +193,9 @@ def ler_texto_documento(
     """Extrai o texto do documento sob demanda e guarda o resultado cifrado para a busca.
 
     Usa o texto nativo de TXT, DOCX e PDF digital; imagens e PDF escaneado passam
-    por OCR local. O parceiro só lê os documentos que ele mesmo enviou.
+    por OCR local. Para imagens, a mesma leitura mede a legibilidade da foto e
+    devolve o aviso junto do texto. O parceiro só lê os documentos que ele mesmo
+    enviou.
     """
     documento = sessao.get(Documento, documento_id)
     if documento is None:
@@ -200,6 +226,7 @@ def ler_texto_documento(
         paginas=resultado.paginas,
         confianca_media=resultado.confianca_media,
         aviso=resultado.aviso,
+        qualidade=_qualidade_da_foto(documento),
     )
     sessao.commit()
     return resposta

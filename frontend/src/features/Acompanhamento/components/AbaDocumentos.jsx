@@ -1,18 +1,21 @@
-import { FileCheck, FilePen, FileSearch, FileText, FileUp, Pencil, Search, Trash2, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { ClipboardCheck, ClipboardCopy, FileCheck, FilePen, FileSearch, FileText, FileUp, Pencil, ScanText, Search, Trash2, Upload } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
 
 import { mensagemDeErro } from '@/services/api/cliente'
 import {
   editarDocumento,
   enviarDocumento,
   excluirDocumento,
+  lerTextoDocumento,
   revisarDocumento,
 } from '@/services/data/documentos'
 import { useConfirmar } from '@/components/Confirmacao'
 import ListaSuave from '@/components/ListaSuave'
 import Modal from '@/components/Modal'
-import { Alerta, Anexo, CampoArquivo, EstadoVazio, Etiqueta, IconeTipo, estilos as ui } from '@/components/ui'
+import { Alerta, Anexo, CampoArquivo, Carregando, EstadoVazio, Etiqueta, IconeTipo, estilos as ui } from '@/components/ui'
 import { cn } from '@/lib/utils'
+import { copiarTexto } from '@/utils/copia'
+import { destacarTermos } from '@/utils/destaque'
 import {
   ROTULOS_CATEGORIA,
   ROTULOS_STATUS_DOCUMENTO,
@@ -26,6 +29,15 @@ const TIPOS_COM_ENVIO = ['exame', 'orientacao_profissional']
 
 // Categoria sugerida ao atender uma solicitação
 const CATEGORIA_POR_TIPO = { exame: 'exame', orientacao_profissional: 'orientacao' }
+
+const ROTULOS_METODO_TEXTO = {
+  nativo: 'Texto do arquivo',
+  ocr: 'Reconhecido por OCR',
+  misto: 'Texto do arquivo + OCR',
+}
+
+// A janela não precisa montar centenas de milhares de nós; copiar leva o texto completo.
+const LIMITE_TEXTO_EXIBIDO = 20_000
 
 export default function AbaDocumentos({
   documentos,
@@ -158,6 +170,7 @@ export default function AbaDocumentos({
               podeRevisar={ehMedico && editavel}
               // Espelha o backend (que é quem garante): o médico altera qualquer um; o parceiro, os próprios
               podeAlterar={editavel && (ehMedico || (ehParceiro && documento.enviado_por.id === usuario.id))}
+              busca={buscaAplicada}
               atualizar={atualizar}
             />
           ))}
@@ -167,13 +180,16 @@ export default function AbaDocumentos({
   )
 }
 
-function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, atualizar }) {
+function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, busca, atualizar }) {
   const confirmar = useConfirmar()
   const [revisando, setRevisando] = useState(false)
   const [editando, setEditando] = useState(false)
+  const [textoAberto, setTextoAberto] = useState(false)
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const revisado = documento.status === 'revisado'
+  // DICOM não tem extração de texto nesta versão; o botão só apareceria para dar erro.
+  const podeExtrair = !documento.arquivo.nome_original.toLowerCase().endsWith('.dcm')
 
   async function excluir() {
     const confirmado = await confirmar({
@@ -229,8 +245,18 @@ function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, atual
         </div>
       )}
 
-      {(podeRevisar || podeAlterar) && (
+      {(podeExtrair || podeRevisar || podeAlterar) && (
         <div className={cn(estilos.acoesItem, ui.acoes)}>
+          {podeExtrair && (
+            <button
+              type="button"
+              className={cn(ui.botaoSecundario, ui.botaoPequeno)}
+              onClick={() => setTextoAberto(true)}
+            >
+              <ScanText size={14} aria-hidden="true" />
+              Ver texto
+            </button>
+          )}
           {podeRevisar && (
             <button type="button" className={cn(ui.botaoSecundario, ui.botaoPequeno)} onClick={() => setRevisando(true)}>
               <Pencil size={14} aria-hidden="true" />
@@ -297,7 +323,143 @@ function ItemDocumento({ documento, solicitacao, podeRevisar, podeAlterar, atual
           aoCancelar={() => setRevisando(false)}
         />
       </Modal>
+
+      <Modal
+        aberto={textoAberto}
+        aoFechar={() => setTextoAberto(false)}
+        icone={ScanText}
+        titulo="Texto do documento"
+        descricao={documento.titulo}
+        largura="grande"
+      >
+        <LeitorTexto documento={documento} busca={busca} />
+      </Modal>
     </li>
+  )
+}
+
+/** Texto extraído do documento, sob demanda. Imagens podem levar alguns segundos pelo OCR local. */
+function LeitorTexto({ documento, busca }) {
+  const [tentativa, setTentativa] = useState(0)
+  const [estado, setEstado] = useState({ carregando: true, resultado: null, erro: '' })
+  const [copiado, setCopiado] = useState(false)
+  const [erroCopia, setErroCopia] = useState('')
+
+  useEffect(() => {
+    let ativo = true
+    lerTextoDocumento(documento.id)
+      .then((resultado) => {
+        if (ativo) setEstado({ carregando: false, resultado, erro: '' })
+      })
+      .catch((erro) => {
+        if (ativo) setEstado({ carregando: false, resultado: null, erro: mensagemDeErro(erro) })
+      })
+    return () => {
+      ativo = false
+    }
+  }, [documento.id, tentativa])
+
+  function tentarDeNovo() {
+    setEstado({ carregando: true, resultado: null, erro: '' })
+    setCopiado(false)
+    setErroCopia('')
+    setTentativa((numero) => numero + 1)
+  }
+
+  async function copiar() {
+    setErroCopia('')
+    try {
+      await copiarTexto(estado.resultado.texto)
+      setCopiado(true)
+      window.setTimeout(() => setCopiado(false), 2500)
+    } catch {
+      setErroCopia('Não foi possível copiar o texto. Selecione o texto e copie manualmente.')
+    }
+  }
+
+  if (estado.carregando) {
+    return (
+      <div className="grid gap-2">
+        <Carregando texto="Lendo o documento…" />
+        <p className={ui.ajuda}>Imagens e PDFs escaneados passam por OCR local e podem levar alguns segundos.</p>
+      </div>
+    )
+  }
+
+  if (estado.erro) {
+    return (
+      <div className="grid gap-3">
+        <Alerta tipo="erro">{estado.erro}</Alerta>
+        <div className={ui.acoes}>
+          <button type="button" className={ui.botaoSecundario} onClick={tentarDeNovo}>
+            Tentar de novo
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const { resultado } = estado
+  const qualidade = resultado.qualidade
+  const exibido = resultado.texto.slice(0, LIMITE_TEXTO_EXIBIDO)
+  const cortado = resultado.texto.length > LIMITE_TEXTO_EXIBIDO
+
+  return (
+    <div className="grid gap-3">
+      {/* A legibilidade só aparece aqui: é o momento em que o texto da foto é lido. */}
+      {qualidade && !qualidade.legivel && (
+        <Alerta tipo="alerta">{qualidade.motivo} O texto pode sair incompleto por causa da foto.</Alerta>
+      )}
+      {qualidade?.legivel && qualidade.motivo && <Alerta tipo="info">{qualidade.motivo}</Alerta>}
+
+      <div className={estilos.metaTexto}>
+        <span>{ROTULOS_METODO_TEXTO[resultado.metodo] ?? resultado.metodo}</span>
+        {resultado.paginas > 1 && <span>{resultado.paginas} páginas</span>}
+        {resultado.confianca_media != null && (
+          <span>Confiança do OCR: {Math.round(resultado.confianca_media * 100)}%</span>
+        )}
+      </div>
+
+      {resultado.aviso && <Alerta tipo={resultado.texto ? 'info' : 'alerta'}>{resultado.aviso}</Alerta>}
+
+      {resultado.texto && (
+        <div className={estilos.textoDocumento}>
+          <TextoComDestaque texto={exibido} busca={busca} />
+        </div>
+      )}
+      {cortado && (
+        <p className={ui.ajuda}>
+          Mostrando os primeiros {LIMITE_TEXTO_EXIBIDO.toLocaleString('pt-BR')} caracteres. Copiar leva o texto
+          completo.
+        </p>
+      )}
+
+      <Alerta tipo="erro">{erroCopia}</Alerta>
+      {resultado.texto && (
+        <div className={ui.acoes}>
+          <button type="button" className={ui.botaoSecundario} onClick={copiar}>
+            {copiado ? (
+              <ClipboardCheck size={15} aria-hidden="true" />
+            ) : (
+              <ClipboardCopy size={15} aria-hidden="true" />
+            )}
+            {copiado ? 'Texto copiado' : 'Copiar texto'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TextoComDestaque({ texto, busca }) {
+  return destacarTermos(texto, busca).map((parte, indice) =>
+    parte.destaque ? (
+      <mark key={indice} className={estilos.destaque}>
+        {parte.texto}
+      </mark>
+    ) : (
+      <Fragment key={indice}>{parte.texto}</Fragment>
+    ),
   )
 }
 

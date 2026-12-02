@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAgora } from '@/hooks/useAgora'
 import { useAtualizacaoPeriodica } from '@/hooks/useAtualizacaoPeriodica'
+import { EVENTO_AGENDA_ALTERADA } from '@/utils/eventos'
 import { chaveDiaLocal, inicioDoDia } from '../utils/datas'
 import {
   ROTULOS_STATUS_AGENDAMENTO,
@@ -193,6 +194,16 @@ export default function AgendaConsultas() {
     undefined,
     [aba, pagina],
   )
+
+  // O assistente agendou, remarcou ou cancelou: recarrega o calendário e a lista
+  useEffect(() => {
+    const aoAlterar = () => {
+      atualizarCalendario()
+      atualizarLista()
+    }
+    window.addEventListener(EVENTO_AGENDA_ALTERADA, aoAlterar)
+    return () => window.removeEventListener(EVENTO_AGENDA_ALTERADA, aoAlterar)
+  }, [atualizarCalendario, atualizarLista])
 
   // Marca no sessionStorage para o modal automático de hoje abrir apenas uma vez por sessão
   useEffect(() => {

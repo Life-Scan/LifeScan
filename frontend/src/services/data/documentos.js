@@ -11,15 +11,10 @@ export function enviarDocumento(acompanhamentoId, { titulo, categoria, arquivo, 
   return dados(api.post(`/follow-ups/${acompanhamentoId}/documents`, formulario))
 }
 /**
- * Componente de IA (docs/ia-legibilidade.md): avalia se a foto de um documento está legível antes do
- * envio. Devolve { legivel, classe, motivo, confianca, indicadores }. O resultado só orienta: o envio
- * nunca depende dele.
+ * Texto do documento, com OCR local para imagens e PDF escaneado. A resposta traz também a
+ * legibilidade da foto (`qualidade`), medida na mesma leitura. O resultado é cacheado no backend.
  */
-export function verificarQualidade(arquivo) {
-  const formulario = new FormData()
-  formulario.append('arquivo', arquivo)
-  return dados(api.post('/ai/verificar-qualidade', formulario))
-}
+export const lerTextoDocumento = (id) => dados(api.get(`/documents/${id}/text`))
 export const revisarDocumento = (id, observacao) =>
   dados(api.patch(`/documents/${id}/review`, { observacao_revisao: observacao }))
 /** Só título e categoria; trocar o arquivo é excluir e enviar de novo. */

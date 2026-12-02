@@ -1,7 +1,9 @@
 """Testes da busca no texto dos documentos e do cache criptografado da extração."""
 
+import json
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
@@ -9,6 +11,7 @@ from sqlalchemy import text as sql_text
 
 from app.models.documento import Documento
 from app.services import busca_documentos
+from app.services.extracao_texto import VERSAO_EXTRACAO
 from tests.conftest import abrir_sessao, criar_conta_ativa
 
 
@@ -243,6 +246,38 @@ def test_leitura_e_busca_usam_o_cache(cliente, paciente, acompanhamento, monkeyp
 
     assert len(_buscar(cliente, paciente, acompanhamento, "hemoglobina").json()) == 1
     assert len(chamadas) == 1
+
+
+def test_cache_de_extracao_de_versao_antiga_e_ignorado():
+    def documento(cache: dict):
+        return SimpleNamespace(
+            extracao_texto=json.dumps(cache),
+            extracao_texto_em=object(),
+            id=1,
+        )
+
+    antigo = documento(
+        {
+            "texto": "Tabela antiga",
+            "metodo": "ocr",
+            "paginas": 1,
+            "confianca_media": 0.9,
+            "aviso": None,
+        }
+    )
+    assert busca_documentos._ler_cache(antigo) is None
+
+    atual = documento(
+        {
+            "texto": "Tabela nova",
+            "metodo": "ocr",
+            "paginas": 1,
+            "confianca_media": 0.9,
+            "aviso": None,
+            "versao": VERSAO_EXTRACAO,
+        }
+    )
+    assert busca_documentos._ler_cache(atual).texto == "Tabela nova"
 
 
 def test_listagem_normal_nao_extrai_texto(cliente, paciente, acompanhamento):

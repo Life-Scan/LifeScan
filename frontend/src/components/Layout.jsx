@@ -1,11 +1,15 @@
-import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sun, Users } from 'lucide-react'
-import { Suspense } from 'react'
+import { Handshake, IdCard, LayoutDashboard, LogOut, Moon, Route, Sparkles, Sun, Users } from 'lucide-react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../contexts/AuthContext'
 import { useTema } from '../contexts/TemaContext'
 import LogoBatimento from './LogoBatimento'
 import { Avatar } from './ui'
+import { cn } from '@/lib/utils'
+
+// Só o médico usa o assistente: o código do painel baixa na primeira abertura
+const PainelAssistente = lazy(() => import('@/features/Assistente').then((modulo) => ({ default: modulo.PainelAssistente })))
 
 const ROTULOS_TIPO = { medico: 'Médico(a)', paciente: 'Paciente', colaborador: 'Colaborador(a)' }
 
@@ -38,8 +42,42 @@ export default function Layout() {
 
   const classeLink = ({ isActive }) => (isActive ? LINK_ATIVO : LINK_INATIVO)
 
+  // Assistente (só médico): painel lateral não modal. Depois da 1ª abertura fica montado, guardando a conversa.
+  const [assistenteAberto, setAssistenteAberto] = useState(false)
+  const [assistenteCarregado, setAssistenteCarregado] = useState(false)
+  const botaoAssistente = useRef(null)
+
+  const alternarAssistente = useCallback(() => {
+    setAssistenteCarregado(true)
+    setAssistenteAberto((aberto) => !aberto)
+  }, [])
+  const fecharAssistente = useCallback(() => {
+    setAssistenteAberto(false)
+    botaoAssistente.current?.focus()
+  }, [])
+
+  // Atalho Ctrl + / (Cmd + / no Mac)
+  useEffect(() => {
+    if (!ehMedico) return undefined
+    const aoTeclar = (evento) => {
+      if (evento.key === '/' && (evento.ctrlKey || evento.metaKey)) {
+        evento.preventDefault()
+        alternarAssistente()
+      }
+    }
+    document.addEventListener('keydown', aoTeclar)
+    return () => document.removeEventListener('keydown', aoTeclar)
+  }, [ehMedico, alternarAssistente])
+
   return (
-    <div className="grid min-h-screen grid-cols-[var(--largura-menu)_minmax(0,1fr)] ate-900:block">
+    // Em telas largas o painel do assistente divide a tela: o espaço sai do layout inteiro, não do <main>,
+    // porque a Faixa do topo mede a largura do <main> (cqw) para encostar nas bordas
+    <div
+      className={cn(
+        'grid min-h-screen grid-cols-[var(--largura-menu)_minmax(0,1fr)] ate-900:block',
+        assistenteAberto && 'min-[1280px]:pr-[380px]',
+      )}
+    >
       {/* O foco do teclado usa o verde-claro do menu: o contorno primário some no fundo escuro. */}
       <aside className="animate-menu-entrar sticky top-0 flex h-screen flex-col gap-6 border-r border-menu-borda/60 bg-menu [background-image:var(--gradiente-menu)] px-[0.9rem] pt-5 pb-4 text-menu-texto [&_:focus-visible]:outline-menu-destaque ate-900:z-10 ate-900:h-auto ate-900:flex-row ate-900:flex-wrap ate-900:items-center ate-900:gap-x-3 ate-900:gap-y-2 ate-900:border-r-0 ate-900:border-b ate-900:py-[0.6rem]">
         <NavLink
@@ -86,6 +124,22 @@ export default function Layout() {
           )}
         </nav>
 
+        {ehMedico && (
+          <button
+            ref={botaoAssistente}
+            type="button"
+            onClick={alternarAssistente}
+            aria-expanded={assistenteAberto}
+            aria-controls="painel-assistente"
+            aria-keyshortcuts="Control+/"
+            title="Assistente (Ctrl + /)"
+            className="flex cursor-pointer items-center gap-[0.65rem] rounded-raio-pequeno border border-menu-borda bg-menu-hover px-[0.7rem] py-[0.55rem] text-[0.93rem] font-bold text-menu-texto-forte transition-[background] duration-150 ease-[ease] hover:bg-menu-ativo aria-expanded:bg-menu-ativo ate-900:px-[0.65rem] ate-900:py-[0.4rem]"
+          >
+            <Sparkles size={18} aria-hidden="true" />
+            Assistente
+          </button>
+        )}
+
         {/* O contorno claro destaca o avatar (o do médico é verde) sobre o fundo escuro */}
         <div className="flex items-center gap-[0.6rem] border-t border-menu-borda px-2 pt-3 [&>span:first-child]:ring-2 [&>span:first-child]:ring-menu-borda ate-900:ml-auto ate-900:border-t-0 ate-900:p-0">
           <Avatar nome={usuario.nome} tipo={usuario.tipo_usuario} />
@@ -125,6 +179,12 @@ export default function Layout() {
           </div>
         </Suspense>
       </main>
+
+      {assistenteCarregado && (
+        <Suspense fallback={null}>
+          <PainelAssistente aberto={assistenteAberto} aoFechar={fecharAssistente} />
+        </Suspense>
+      )}
     </div>
   )
 }

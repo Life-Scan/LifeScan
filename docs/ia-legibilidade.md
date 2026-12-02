@@ -14,13 +14,14 @@ orientações. Muitas dessas fotos chegam borradas, escuras, pequenas ou tortas,
 o problema ao abrir o arquivo. Nesse ponto, o paciente já saiu do consultório ou do laboratório e
 precisa refazer o envio.
 
-O componente avalia a foto **no momento em que ela é escolhida, antes do envio**, e mostra um aviso
-com o motivo e uma orientação de como corrigir. Por exemplo:
+O componente avalia a foto **quando o texto do documento é lido**, no leitor de texto da aba de
+documentos — não mais no momento em que o arquivo é escolhido. O aviso aparece só para quem tenta
+extrair o texto, que é quando a qualidade da foto realmente importa. Exemplo:
 
 > A foto está fora de foco. Segure o celular firme e tente novamente.
 
-O aviso é **orientativo**: ele não bloqueia o envio. O usuário pode enviar a foto mesmo com o aviso,
-porque um falso positivo nunca deve impedir a entrega de um documento de saúde.
+O aviso é **orientativo**: ele não bloqueia nada. O texto é devolvido mesmo com o aviso, porque um
+falso positivo nunca deve impedir a leitura de um documento de saúde.
 
 ## 2. Classes
 
@@ -44,7 +45,7 @@ indicador responsável) e rodam no servidor sem GPU.
 
 ```mermaid
 flowchart TD
-    A["Usuário escolhe a foto<br/>(JPG, PNG ou WEBP)"] --> B["Frontend: CampoArquivo<br/>POST /ai/verificar-qualidade"]
+    A["Usuário pede o texto<br/>de uma foto (JPG, PNG ou WEBP)"] --> B["GET /documents/{id}/text<br/>extrai o texto e mede a foto"]
     B --> C["Backend: decodifica e reduz a imagem"]
     C --> D["OpenCV mede 6 indicadores"]
     D --> E{"Regras com limiares calibrados<br/>(models/limiares.json)"}
@@ -54,7 +55,7 @@ flowchart TD
     E -->|"4. nitidez abaixo da mínima"| F4["borrada"]
     E -->|"5. nenhum problema"| F5["boa"]
     F1 & F2 & F3 & F4 & F5 --> G["Resposta: classe, motivo,<br/>confiança e indicadores"]
-    G --> H["Frontend mostra o aviso<br/>abaixo da miniatura<br/>(envio continua liberado)"]
+    G --> H["Frontend mostra o aviso<br/>junto do texto<br/>(leitura continua disponível)"]
 ```
 
 ### 3.1 Indicadores
@@ -111,11 +112,14 @@ O resultado fica em `ai-model/models/limiares.json`. O backend apenas lê esse a
 |---|---|---|
 | Modelo | `ai-model/models/limiares.json` | Limiares calibrados e métricas da última calibração |
 | Backend | `backend/app/services/qualidade_imagem.py` | Mede os indicadores e classifica |
-| Backend | `POST /ai/verificar-qualidade` (`backend/app/routers/ia.py`) | Recebe a foto (`multipart/form-data`, campo `arquivo`), exige login, respeita o limite de upload |
+| Backend | `POST /ai/verificar-qualidade` (`backend/app/controllers/ia.py`) | Recebe a foto (`multipart/form-data`, campo `arquivo`), exige login, respeita o limite de upload |
 | Backend | `backend/app/services/extracao_texto.py` | Extrai texto nativo (TXT, DOCX, PDF digital) e faz OCR de imagens e PDF escaneado (seção 8) |
-| Backend | `GET /documents/{id}/text` (`backend/app/routers/documentos.py`) | Devolve o texto do documento sob demanda, com as mesmas regras de acesso dos documentos |
-| Frontend | `verificarQualidade()` em `frontend/src/api/servicos.js` | Chama a rota |
-| Frontend | `CampoArquivo` em `frontend/src/components/ui.jsx` | Chama a IA quando o arquivo é imagem e mostra o aviso abaixo da miniatura |
+| Backend | `GET /documents/{id}/text` (`backend/app/controllers/documentos.py`) | Extrai o texto sob demanda e, para imagens, devolve também a `qualidade` da foto, com as mesmas regras de acesso dos documentos |
+| Frontend | `lerTextoDocumento()` em `frontend/src/services/data/documentos.js` | Chama a rota na janela "Ver texto" |
+| Frontend | `LeitorTexto` em `frontend/src/features/Acompanhamento/components/AbaDocumentos.jsx` | Mostra o texto, a qualidade da foto e o botão de copiar |
+
+A rota `POST /ai/verificar-qualidade` continua disponível para avaliar uma foto isolada, mas o
+formulário de envio não a chama mais: o aviso de legibilidade aparece só na extração de texto.
 
 Exemplo de resposta:
 
@@ -134,14 +138,16 @@ Exemplo de resposta:
 
 Comportamento no frontend:
 
-- **Tipo de arquivo:** só arquivos `image/*` passam pela IA. PDF, DOCX e TXT não são analisados.
-- **Falha da rota:** se a rota falhar (rede, componente indisponível, formato não suportado), nada
-  aparece e o envio segue normal.
-- **Troca rápida de foto:** se o usuário trocar a foto antes da resposta chegar, a resposta da foto
-  anterior é descartada. O resultado fica guardado junto do arquivo a que se refere.
-- **Enquanto a análise roda:** o campo mostra "Verificando a qualidade da foto…".
-- **Botão de envio:** fica sempre habilitado. O aviso termina com "Se preferir, você pode enviar
-  assim mesmo".
+- **Tipo de arquivo:** só arquivos `image/*` têm a qualidade medida. PDF, DOCX e TXT não passam pela
+  IA de qualidade, mesmo quando o texto vem de OCR de um PDF escaneado.
+- **Momento:** a medida acontece na mesma leitura que extrai o texto, dentro do leitor "Ver texto".
+  Escolher o arquivo no formulário de envio não dispara mais a análise.
+- **Falha da análise:** se a medida falhar (rede, componente indisponível, imagem inválida), a janela
+  mostra o texto sem aviso; a leitura nunca depende da qualidade.
+- **Enquanto a leitura roda:** a janela mostra "Lendo o documento…", porque o OCR pode levar alguns
+  segundos. O resultado fica em cache cifrado no backend, então reabrir a janela não repete o OCR.
+- **Botão de copiar:** o texto completo pode ser copiado para a área de transferência, mesmo quando a
+  janela exibe só os primeiros 20 mil caracteres.
 
 ## 5. Dados
 
@@ -240,7 +246,7 @@ legível), o componente acertou as 60 fotos.
 - **Um problema por vez.** A resposta traz uma única classe, a primeira na ordem das regras. Uma foto
   escura e torta recebe só o aviso de iluminação.
 - **Formatos.** A rota aceita JPG, PNG e WEBP. Outros formatos de imagem (como GIF) não são
-  analisados, e o envio segue sem aviso.
+  analisados: a leitura do texto segue normalmente, só sem o aviso de qualidade.
 
 ## 8. Extração de texto dos documentos (OCR)
 
@@ -248,7 +254,7 @@ legível), o componente acertou as 60 fotos.
 
 O médico precisa ler o conteúdo dos documentos que chegam ao acompanhamento. Boa parte chega como
 foto ou PDF escaneado, sem texto selecionável. A extração devolve o texto para consulta pela API, sem
-alterar o arquivo original e sem gravar o conteúdo no banco.
+alterar o arquivo original; o resultado fica em cache cifrado para a busca.
 
 ### 8.2 Formatos
 
@@ -271,6 +277,11 @@ Em PDFs com páginas mistas (umas com texto, outras escaneadas), o método é `m
   concorrente).
 - Uma página de PDF só vai para o OCR quando o texto nativo tem menos de 40 caracteres. Isso evita
   OCR desnecessário em PDFs digitais e cobre páginas escaneadas.
+- **Tabelas:** o OCR e o PDF digital entregam cada célula como um bloco separado. A extração agrupa
+  os blocos que dividem a mesma linha e junta as células com `|`, igual à leitura de tabelas do DOCX.
+  Sem isso, a tabela sairia como uma coluna de células soltas.
+- **Cache:** o texto gravado tem uma versão. Quando o formato da extração muda, a versão sobe e o
+  documento é lido de novo na próxima consulta, sem precisar limpar o banco.
 - Limites: 20 páginas por PDF e 200 mil caracteres por resposta. O excedente é informado no campo
   `aviso`.
 
@@ -284,7 +295,7 @@ flowchart TD
     E -->|"não"| G["Renderiza a 200 DPI"]
     G --> H["RapidOCR (local)"]
     B -->|"imagem"| H
-    C & F & H --> I["Limpeza, limites e resposta"]
+    C & F & H --> I["Reconstrói linhas, limpa e responde"]
 ```
 
 ### 8.4 Integração
@@ -293,8 +304,8 @@ flowchart TD
 |---|---|
 | Backend | `backend/app/services/extracao_texto.py` |
 | Busca | `backend/app/services/busca_documentos.py` |
-| Rota | `GET /documents/{id}/text` e `GET /follow-ups/{id}/documents?busca=` em `backend/app/routers/documentos.py` |
-| Schema | `TextoDocumentoSaida` e `DocumentoBuscaSaida` em `backend/app/schemas/documento.py` |
+| Rota | `GET /documents/{id}/text` e `GET /follow-ups/{id}/documents?busca=` em `backend/app/controllers/documentos.py` |
+| Schema | `TextoDocumentoSaida` e `DocumentoBuscaSaida` em `backend/app/views/documento.py` |
 
 A rota usa as mesmas regras de acesso da listagem: médico e paciente leem todos os documentos do
 acompanhamento; o parceiro atribuído lê apenas os que ele mesmo enviou; colaborador não tem acesso.
@@ -329,7 +340,8 @@ OCR/PDF não estão instaladas; `404`/`403` conforme o acesso ao documento.
 - **Tabelas e colunas** podem perder o alinhamento: o texto sai na ordem de leitura do OCR, não como
   tabela.
 - **Qualidade da captura** importa: fotos borradas ou escuras reduzem a confiança e podem gerar texto
-  incompleto. A verificação de qualidade (seções 1 a 6) ajuda a evitar esse caso antes do envio.
+  incompleto. A verificação de qualidade (seções 1 a 6) mostra o mesmo problema no leitor de texto,
+  junto do texto lido.
 - **PDF protegido por senha** é recusado com `415`.
 - **DICOM** não tem extração de texto nesta versão.
 - **Custo:** o OCR é a parte mais lenta da rota; por isso os limites de páginas e a serialização do
@@ -356,9 +368,11 @@ Para ver o componente funcionando no sistema:
 1. Suba o backend (com as dependências de `backend/requirements.txt`, que incluem `numpy` e
    `opencv-python-headless`) e o frontend.
 2. Entre no sistema e abra um acompanhamento, aba **Documentos**, botão **Enviar documento**.
-3. Escolha uma foto do conjunto de teste (`ai-model/datasets/fotos/teste/<classe>/`). Uma foto
-   borrada mostra o aviso amarelo abaixo da miniatura, e uma foto boa não mostra nada.
-4. O botão **Enviar** funciona nos dois casos.
+3. Escolha uma foto do conjunto de teste (`ai-model/datasets/fotos/teste/<classe>/`) e envie. O envio
+   não analisa a foto, então nenhum aviso aparece aqui.
+4. No card do documento, clique em **Ver texto**. Uma foto borrada mostra o aviso amarelo dentro da
+   janela, junto do texto reconhecido; uma foto boa mostra o texto sem aviso.
+5. O botão **Copiar texto** funciona nos dois casos.
 
 A extração de texto usa as dependências de `backend/requirements.txt` (`rapidocr`, `onnxruntime`,
 `pymupdf` e `python-docx`). Os modelos PP-OCRv6 small vêm no pacote `rapidocr`; não há download em

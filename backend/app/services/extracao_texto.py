@@ -34,6 +34,10 @@ logger = logging.getLogger(__name__)
 MAX_PAGINAS = 20
 MAX_CARACTERES = 200_000
 
+# Muda quando o formato do texto extraído muda. O cache da busca é descartado
+# quando a versão gravada no documento é diferente desta.
+VERSAO_EXTRACAO = 2
+
 # Abaixo disso, a página do PDF é tratada como escaneada (só imagem).
 MINIMO_TEXTO_NATIVO = 40
 
@@ -62,6 +66,25 @@ class ResultadoExtracao:
     paginas: int
     confianca_media: float | None
     aviso: str | None
+
+
+@dataclass(frozen=True)
+class _Trecho:
+    """Texto reconhecido e a caixa em que ele aparece na página."""
+
+    texto: str
+    esquerda: float
+    topo: float
+    direita: float
+    base: float
+
+    @property
+    def centro(self) -> float:
+        return (self.topo + self.base) / 2
+
+    @property
+    def altura(self) -> float:
+        return self.base - self.topo
 
 
 # O motor de OCR é carregado uma única vez por processo. A inferência é
@@ -116,6 +139,11 @@ def _reconhecer_texto(imagem) -> tuple[str, float | None]:
     textos = list(resultado.txts) if resultado.txts is not None else []
     notas = [float(nota) for nota in resultado.scores] if resultado.scores is not None else []
     confianca = round(sum(notas) / len(notas), 3) if notas else None
+
+    caixas = resultado.boxes
+    if caixas is not None and len(caixas) == len(textos):
+        trechos = [_caixa_para_trecho(texto, caixa) for texto, caixa in zip(textos, caixas)]
+        return _reconstruir_linhas(trechos), confianca
     return "\n".join(textos), confianca
 
 
@@ -174,6 +202,100 @@ def _limpar_texto(texto: str) -> str:
             limpas.append("")
             vazia_anterior = True
     return "\n".join(limpas).strip()
+
+
+# Distância horizontal, em múltiplos da altura do texto, que separa duas células
+# da mesma linha. O espaço entre palavras fica abaixo desse limite.
+FATOR_ESPACO_CELULA = 0.8
+
+# Vão vertical, em múltiplos da altura do texto, que separa parágrafos. Linhas
+# de uma mesma tabela ficam abaixo disso.
+FATOR_ESPACO_PARAGRAFO = 1.5
+
+
+def _mediana(valores: list[float]) -> float:
+    ordenados = sorted(valores)
+    return ordenados[len(ordenados) // 2]
+
+
+def _mesma_linha(linha: list[_Trecho], trecho: _Trecho) -> bool:
+    """Diz se o trecho encosta verticalmente nos trechos já reunidos na linha."""
+    topo = max([item.topo for item in linha] + [trecho.topo])
+    base = min([item.base for item in linha] + [trecho.base])
+    altura = min([item.altura for item in linha] + [trecho.altura])
+    if altura <= 0:
+        return abs(linha[0].centro - trecho.centro) < 1.0
+    return base - topo >= altura / 2
+
+
+def _juntar_linha(linha: list[_Trecho]) -> str:
+    """Junta os trechos de uma linha; células separadas por ``|``."""
+    linha = sorted(linha, key=lambda item: (item.esquerda, item.topo))
+    limite = max(6.0, _mediana([item.altura for item in linha]) * FATOR_ESPACO_CELULA)
+    partes = [linha[0].texto]
+    anterior = linha[0]
+    for trecho in linha[1:]:
+        vao = trecho.esquerda - anterior.direita
+        partes.append(" | " if vao > limite else " ")
+        partes.append(trecho.texto)
+        anterior = trecho
+    return "".join(partes)
+
+
+def _reconstruir_linhas(trechos: list[_Trecho]) -> str:
+    """Reconstrói o texto visual da página a partir das caixas dos blocos.
+
+    O OCR e o PDF digital devolvem cada célula de tabela como um bloco próprio.
+    Empilhar os blocos em ordem de leitura transforma a tabela numa coluna de
+    células soltas; agrupar pela posição vertical devolve a linha, e o vão
+    horizontal entre os blocos decide onde entra o separador de colunas.
+    """
+    trechos = [trecho for trecho in trechos if trecho.texto]
+    if not trechos:
+        return ""
+
+    trechos.sort(key=lambda item: (item.centro, item.esquerda))
+    linhas: list[list[_Trecho]] = []
+    for trecho in trechos:
+        if linhas and _mesma_linha(linhas[-1], trecho):
+            linhas[-1].append(trecho)
+        else:
+            linhas.append([trecho])
+
+    partes: list[str] = []
+    base_anterior: float | None = None
+    altura_anterior = 0.0
+    for linha in linhas:
+        topo = min(item.topo for item in linha)
+        base = max(item.base for item in linha)
+        altura = _mediana([item.altura for item in linha])
+        if base_anterior is not None:
+            vao = topo - base_anterior
+            if vao > max(8.0, FATOR_ESPACO_PARAGRAFO * max(altura, altura_anterior)):
+                partes.append("")
+        partes.append(_juntar_linha(linha))
+        base_anterior = base
+        altura_anterior = altura
+    return "\n".join(partes)
+
+
+def _caixa_para_trecho(texto: str, caixa) -> _Trecho:
+    """Converte uma caixa de 4 pontos do OCR num trecho posicionado."""
+    xs = [float(ponto[0]) for ponto in caixa]
+    ys = [float(ponto[1]) for ponto in caixa]
+    return _Trecho(texto.strip(), min(xs), min(ys), max(xs), max(ys))
+
+
+def _texto_nativo_da_pagina(pagina) -> str:
+    """Lê as linhas do PDF com posição, para preservar as linhas de tabela."""
+    trechos: list[_Trecho] = []
+    for bloco in pagina.get_text("dict").get("blocks", []):
+        for linha in bloco.get("lines", []):
+            texto = "".join(span.get("text", "") for span in linha.get("spans", []))
+            if texto.strip():
+                x0, y0, x1, y1 = linha["bbox"]
+                trechos.append(_Trecho(texto.strip(), x0, y0, x1, y1))
+    return _reconstruir_linhas(trechos)
 
 
 def _finalizar(
@@ -273,7 +395,7 @@ def _extrair_pdf(conteudo: bytes) -> ResultadoExtracao:
 
         for indice in range(paginas):
             pagina = documento.load_page(indice)
-            texto_nativo = pagina.get_text("text").strip()
+            texto_nativo = _texto_nativo_da_pagina(pagina).strip()
             if len(texto_nativo) >= MINIMO_TEXTO_NATIVO:
                 partes.append(texto_nativo)
                 metodos.add("nativo")

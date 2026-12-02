@@ -49,6 +49,22 @@ def _pdf_nativo(linhas: list[str]) -> bytes:
     return dados
 
 
+def _pdf_com_tabela() -> bytes:
+    """PDF nativo com duas linhas de tabela, cada célula num bloco próprio."""
+    documento = pymupdf.open()
+    pagina = documento.new_page()
+    linhas = (
+        (100, ("Exame", "Resultado", "Unidade", "Referência")),
+        (130, ("Glicose (jejum)", "112", "7mp/6dl", "70 a 99")),
+    )
+    for y, celulas in linhas:
+        for x, texto in zip((72, 200, 330, 450), celulas):
+            pagina.insert_text((x, y), texto, fontsize=10)
+    dados = documento.tobytes()
+    documento.close()
+    return dados
+
+
 def _pdf_escaneado(texto: str = "Laudo escaneado") -> bytes:
     imagem = _imagem_com_texto(texto)
     documento = pymupdf.open()
@@ -118,6 +134,12 @@ def test_pdf_com_texto_nativo_nao_usa_ocr():
     assert "texto nativo" in resultado.texto
 
 
+def test_pdf_nativo_junta_as_celulas_da_mesma_linha():
+    resultado = extrair_texto(_pdf_com_tabela(), "pdf")
+    assert "Exame | Resultado | Unidade | Referência" in resultado.texto
+    assert "Glicose (jejum) | 112 | 7mp/6dl | 70 a 99" in resultado.texto
+
+
 def test_pdf_limita_o_numero_de_paginas():
     resultado = extrair_texto(
         _pdf_nativo(
@@ -150,6 +172,30 @@ def test_ocr_de_imagem():
     assert resultado.confianca_media is not None
     assert 0 <= resultado.confianca_media <= 1
     assert "Exame" in resultado.texto
+
+
+def test_ocr_junta_as_celulas_da_mesma_linha(monkeypatch):
+    """Células da mesma linha da tabela viram uma linha só, com ``|`` entre elas."""
+    from types import SimpleNamespace
+
+    from app.services import extracao_texto
+
+    resposta = SimpleNamespace(
+        txts=("Glicose (jejum)", "Exame", "112", "Resultado"),
+        scores=(0.9, 0.8, 0.7, 0.6),
+        # A ordem dos blocos é a de detecção, não a de leitura.
+        boxes=[
+            [[10, 50], [140, 50], [140, 70], [10, 70]],
+            [[10, 10], [80, 10], [80, 30], [10, 30]],
+            [[200, 50], [230, 50], [230, 70], [200, 70]],
+            [[200, 10], [280, 10], [280, 30], [200, 30]],
+        ],
+    )
+    monkeypatch.setattr(extracao_texto, "_obter_motor", lambda: lambda _imagem: resposta)
+
+    texto, confianca = extracao_texto._reconhecer_texto(None)
+    assert texto == "Exame | Resultado\nGlicose (jejum) | 112"
+    assert confianca == 0.75
 
 
 def test_pdf_escaneado_usa_ocr():
@@ -187,6 +233,53 @@ def test_rota_extrai_texto_de_txt(cliente, paciente, acompanhamento):
     assert corpo["confianca_media"] is None
     assert "Hemoglobina" in corpo["texto"]
     assert corpo["aviso"] is None
+    assert corpo["qualidade"] is None
+
+
+def test_rota_de_imagem_devolve_a_qualidade_da_foto(
+    cliente, paciente, acompanhamento, monkeypatch
+):
+    """A legibilidade é medida na mesma leitura do texto, não no envio."""
+    from app.controllers import documentos as rota_documentos
+    from app.services.extracao_texto import ResultadoExtracao
+    from app.services.qualidade_imagem import ResultadoQualidade
+
+    documento = enviar_documento(
+        cliente, paciente, acompanhamento, nome="foto.png", conteudo=b"imagem"
+    ).json()
+
+    monkeypatch.setattr(
+        rota_documentos,
+        "obter_extracao",
+        lambda _documento: ResultadoExtracao(
+            texto="Hemoglobina", metodo="ocr", paginas=1, confianca_media=0.9, aviso=None
+        ),
+    )
+    monkeypatch.setattr(
+        rota_documentos,
+        "verificar_qualidade",
+        lambda _conteudo: ResultadoQualidade(
+            legivel=False,
+            classe="borrada",
+            motivo="A foto está fora de foco.",
+            confianca=0.9,
+            indicadores={
+                "nitidez": 1.0,
+                "brilho": 150.0,
+                "contraste": 30.0,
+                "resolucao_px": 600,
+                "altura_texto_relativa": 0.01,
+                "angulo": 0.0,
+            },
+        ),
+    )
+
+    resposta = cliente.get(f"/documents/{documento['id']}/text", headers=paciente["headers"])
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["texto"] == "Hemoglobina"
+    assert corpo["qualidade"]["classe"] == "borrada"
+    assert corpo["qualidade"]["legivel"] is False
 
 
 def test_rota_respeita_permissoes(

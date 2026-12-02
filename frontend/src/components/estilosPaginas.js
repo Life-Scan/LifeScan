@@ -14,6 +14,7 @@ export const estilos = {
   grade: 'grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] items-start gap-5',
 
   // Abas (mesmo padrão visual de Acompanhamento)
+  // overflow-y-hidden: o overflow-x-auto também liga a rolagem vertical, e o -mb-px das abas criava uma barra fina
   abas: 'flex min-w-0 gap-[0.15rem] overflow-x-auto overflow-y-hidden border-b border-borda [scrollbar-width:thin]',
   aba:
     'inline-flex cursor-pointer items-center gap-[0.45rem] -mb-px border-0 border-b-2 border-transparent bg-transparent ' +

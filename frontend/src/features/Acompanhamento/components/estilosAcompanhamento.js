@@ -84,6 +84,12 @@ export const estilos = {
     'mt-[0.55rem] rounded-r-raio-pequeno border-l-3 border-info bg-info-clara px-[0.8rem] py-[0.55rem] text-[0.9rem] ' +
     TEXTO_LONGO,
   trechoRotulo: 'mb-[0.15rem] block text-[0.74rem] font-semibold tracking-[0.04em] text-info uppercase',
+  metaTexto: 'flex flex-wrap gap-x-[0.9rem] gap-y-[0.2rem] text-[0.82rem] text-texto-suave',
+  textoDocumento:
+    'rounded-raio-pequeno border border-borda bg-superficie-suave px-[0.9rem] py-[0.75rem] ' +
+    'text-[0.9rem] leading-[1.65] ' +
+    TEXTO_LONGO,
+  destaque: 'rounded-[2px] bg-alerta-clara px-[0.08em] text-texto',
   revisao:
     'mt-[0.7rem] rounded-r-raio-pequeno border-l-3 border-sucesso bg-sucesso-clara px-[0.8rem] py-[0.6rem] text-[0.92rem] animate-entrar',
 
