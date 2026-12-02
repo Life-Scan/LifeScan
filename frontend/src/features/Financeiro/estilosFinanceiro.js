@@ -80,9 +80,13 @@ export const estilos = {
 
   rotuloCampo: 'text-[0.86rem] font-semibold',
   ajudaCampo: 'text-[0.78rem] text-texto-suave',
-  segmentado: 'inline-flex rounded-raio-pequeno border border-borda-forte bg-superficie p-[2px]',
+  // Mesmo visual do alternador calendário/lista da agenda: trilho suave e opção ativa em "cartão" branco.
+  // Colunas iguais: ocupa a largura do campo sem deixar espaço morto à direita
+  segmentado:
+    'grid auto-cols-fr grid-flow-col gap-[0.15rem] rounded-raio-pequeno border border-borda bg-superficie-suave p-[0.2rem]',
   segmento:
-    'cursor-pointer rounded-[6px] border-0 bg-transparent px-[0.8rem] py-[0.32rem] text-[0.84rem] font-semibold ' +
-    'text-texto-suave transition-[background-color,color] duration-150 ' +
-    'aria-pressed:bg-primaria-clara aria-pressed:text-primaria-escura',
+    'cursor-pointer rounded-[6px] border-0 bg-transparent px-[0.8rem] py-[0.45rem] text-center text-[0.86rem] font-semibold ' +
+    'text-texto-suave transition-[background-color,color,box-shadow] duration-150 hover:text-texto ' +
+    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primaria ' +
+    'aria-pressed:bg-superficie aria-pressed:text-primaria-escura aria-pressed:shadow-sombra',
 }
