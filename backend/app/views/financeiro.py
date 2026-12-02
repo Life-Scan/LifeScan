@@ -138,6 +138,12 @@ class ReceitaProcedimento(BaseModel):
     valor: float
 
 
+class ReceitaPaciente(BaseModel):
+    paciente: UsuarioResumo
+    quantidade: int
+    valor: float
+
+
 class Inadimplente(BaseModel):
     id: int
     paciente: UsuarioResumo
@@ -151,11 +157,14 @@ class RelatorioFinanceiro(BaseModel):
     inicio: date
     fim: date
     receita_total: float
+    receita_anterior: float = 0.0
+    variacao_receita: float | None = None
     atendimentos: int
     ticket_medio: float
     inadimplencia: float
     percentual_inadimplencia: float
     por_procedimento: list[ReceitaProcedimento]
+    por_paciente: list[ReceitaPaciente] = []
     formas: list[FormaResumo]
     inadimplentes: list[Inadimplente]
 

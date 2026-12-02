@@ -329,3 +329,55 @@ def test_paciente_sem_email_aparece_para_cobranca(cliente, medico):
     resposta = cliente.get("/finance/patients", headers=medico["headers"])
     assert resposta.status_code == 200, resposta.text
     assert {"id": criado.json()["id"], "nome": "Paulo Reis", "email": None} in resposta.json()
+
+
+def test_relatorio_comparativo_e_por_paciente(cliente, medico, paciente, outro_paciente):
+    consulta = criar_procedimento(cliente, medico)
+    mes_anterior = (MES_ATUAL - timedelta(days=1)).replace(day=1)
+
+    # Mês anterior: 500,00
+    criar_recebimento(
+        cliente,
+        medico,
+        paciente,
+        consulta["id"],
+        competencia=mes_anterior.isoformat(),
+        vencimento=mes_anterior.isoformat(),
+        status="pago",
+        forma_pagamento="pix",
+        valor="500.00",
+    )
+    # Mês atual: 600,00 para Maria e 150,00 para Carlos (total 750,00 -> +50%)
+    criar_recebimento(
+        cliente,
+        medico,
+        outro_paciente,
+        consulta["id"],
+        status="pago",
+        forma_pagamento="pix",
+        valor="600.00",
+    )
+    criar_recebimento(
+        cliente,
+        medico,
+        paciente,
+        consulta["id"],
+        status="pago",
+        forma_pagamento="cartao",
+        valor="150.00",
+    )
+
+    relatorio = cliente.get(
+        f"/finance/reports?inicio={MES_ATUAL.isoformat()}&fim={MES_ATUAL.isoformat()}",
+        headers=medico["headers"],
+    ).json()
+
+    assert relatorio["receita_total"] == 750.0
+    assert relatorio["receita_anterior"] == 500.0
+    assert relatorio["variacao_receita"] == 50.0
+    assert [item["paciente"]["nome"] for item in relatorio["por_paciente"]] == [
+        "Maria Alves",
+        "Carlos Lima",
+    ]
+    assert [item["valor"] for item in relatorio["por_paciente"]] == [600.0, 150.0]
+    assert [item["quantidade"] for item in relatorio["por_paciente"]] == [1, 1]

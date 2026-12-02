@@ -88,7 +88,7 @@ export default function Financeiro() {
           </p>
         </div>
 
-        <div className={estilos.acoesCabecalho}>
+        <div className={`${estilos.acoesCabecalho} print:hidden`}>
           <button
             type="button"
             className={ui.botaoSecundario}
@@ -108,7 +108,7 @@ export default function Financeiro() {
 
       <Alerta tipo="erro">{erroExportacao}</Alerta>
 
-      <div className={`${paginas.abas} mt-6`} role="tablist" aria-label="Seções do financeiro">
+      <div className={`${paginas.abas} mt-6 print:hidden`} role="tablist" aria-label="Seções do financeiro">
         {ABAS.map((item) => {
           const Icone = item.icone
           const ativa = aba === item.id
