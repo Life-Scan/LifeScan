@@ -4,8 +4,9 @@
  * (https://ui-patterns.com/patterns/EventCalendar), itens de um período pelo horário de início.
  *
  * - Linhas de 30 minutos: ocupada (consulta), livre (clique agenda nesse horário) ou indisponível
- *   (já passou, ou fica a menos do intervalo mínimo de uma consulta agendada). Horários passados sem
- *   consulta viram uma linha só, para a grade não ter espaço morto.
+ *   (já passou, ou fica a menos do intervalo mínimo de uma consulta agendada). Horários passados continuam
+ *   na grade, só sem a opção de agendar.
+ * - Hora atual: marcador na cor da marca (pílula com a hora na coluna das horas e um fio sobre a célula).
  * - Clicar numa consulta abre o detalhe com as ações de sempre (renderizarDetalhe = ItemAgendamento).
  * - Faixa do topo (CabecalhoModal) com "Agenda do dia", o dia, a contagem e a navegação (anterior, Hoje, próximo).
  * - Trocar de dia e abrir uma consulta têm direção: o próximo dia e o detalhe entram pela direita; o anterior e
@@ -57,9 +58,8 @@ const ENTRADA_LADO = {
 const pluralizar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
 
 /**
- * Linhas da grade do dia. Cada linha: { inicio, tipo, consultas, contemAgora, primeiraDoTipo }, com tipo
- * ocupado | livre | intervalo | passado. Sequências de horários passados sem consulta (fora a linha de
- * agora) viram uma linha { tipo: 'passados', inicio, fim }.
+ * Linhas da grade do dia. Cada linha: { inicio, fim, tipo, consultas, contemAgora, primeiraDoTipo }, com tipo
+ * ocupado | livre | intervalo | passado.
  */
 function montarLinhas(dia, ativos, agora) {
   const minutos = ativos.map((a) => {
@@ -87,18 +87,7 @@ function montarLinhas(dia, ativos, agora) {
     const anterior = linhas.at(-1)
     linhas.push({ inicio, fim, tipo, consultas, contemAgora, primeiraDoTipo: anterior?.tipo !== tipo })
   }
-
-  // Junta as sequências de horários passados vazios (2 ou mais) numa linha só
-  const resultado = []
-  for (const linha of linhas) {
-    const recolhivel = linha.tipo === 'passado' && !linha.contemAgora
-    const ultima = resultado.at(-1)
-    if (recolhivel && ultima?.tipo === 'passados') ultima.fim = linha.fim
-    else if (recolhivel && ultima?.tipo === 'passado' && !ultima.contemAgora) {
-      resultado[resultado.length - 1] = { tipo: 'passados', inicio: ultima.inicio, fim: linha.fim }
-    } else resultado.push(linha)
-  }
-  return resultado
+  return linhas
 }
 
 /**
@@ -363,26 +352,9 @@ function ConteudoDia({ dia, ativos, canceladas, diaPassado, sentido, aoAgendar, 
       )}
 
       <ol className="m-0 list-none p-0" aria-label={`Horários de ${formatarDataPorExtenso(dia)}`}>
-        {linhas.map((linha) =>
-          linha.tipo === 'passados' ? (
-            <li key={linha.inicio.getTime()} className={agendaEstilos.linhaGrade}>
-              <span className={agendaEstilos.rotuloHora}>{formatarHora(linha.inicio.toISOString())}</span>
-              <div className={cn(agendaEstilos.celula, 'border-borda')}>
-                <div className={cn(agendaEstilos.faixaCelula, 'h-8 bg-superficie-suave text-texto-suave')}>
-                  {formatarHora(linha.inicio.toISOString())}–{formatarHora(linha.fim.toISOString())} · horários passados, sem consultas
-                </div>
-              </div>
-            </li>
-          ) : (
-            <LinhaHorario
-              key={linha.inicio.getTime()}
-              linha={linha}
-              agora={agora}
-              aoAgendar={aoAgendar}
-              aoAbrir={abrirDetalhe}
-            />
-          ),
-        )}
+        {linhas.map((linha) => (
+          <LinhaHorario key={linha.inicio.getTime()} linha={linha} agora={agora} aoAgendar={aoAgendar} aoAbrir={abrirDetalhe} />
+        ))}
       </ol>
     </div>
   )
@@ -420,7 +392,9 @@ function LinhaHorario({ linha, agora, aoAgendar, aoAbrir }) {
           </div>
         )}
         {linha.tipo === 'passado' && (
-          <div className={cn(agendaEstilos.faixaCelula, 'h-10 bg-superficie-suave text-texto-apagado')}>{linha.primeiraDoTipo && 'Horário passado'}</div>
+          <div className={cn(agendaEstilos.faixaCelula, 'h-10 bg-superficie-suave text-texto-apagado')}>
+            {linha.primeiraDoTipo && 'Indisponível · horário passado'}
+          </div>
         )}
       </div>
       {linha.contemAgora && <LinhaAgora linha={linha} agora={agora} />}
@@ -451,15 +425,19 @@ function BlocoConsulta({ agendamento, agora, aoAbrir }) {
   )
 }
 
-/** Linha vermelha da hora atual, na altura proporcional dentro da linha de 30 minutos. */
+/**
+ * Hora atual, na altura proporcional dentro da linha de 30 minutos: pílula verde com a hora na coluna das
+ * horas (cobre o rótulo quando coincidem) e um fio da mesma cor sobre a célula. Verde da marca, não vermelho:
+ * é referência, não alerta.
+ */
 function LinhaAgora({ linha, agora }) {
   const fracao = (agora - linha.inicio) / (linha.fim - linha.inicio)
   return (
     <div data-agora="" aria-hidden="true" className={agendaEstilos.agora} style={{ top: `${fracao * 100}%` }}>
-      <span className={agendaEstilos.agoraRotulo}>Agora</span>
-      <span className="relative h-0.5 flex-1 bg-perigo">
-        <span className="absolute -top-[3px] -left-1 size-2 rounded-full bg-perigo" />
+      <span className={agendaEstilos.agoraColuna}>
+        <span className={agendaEstilos.agoraPilula}>{formatarHora(agora.toISOString())}</span>
       </span>
+      <span className={agendaEstilos.agoraFio} />
     </div>
   )
 }
