@@ -7,20 +7,22 @@ O financeiro é exclusivo do médico: colaboradores cuidam da agenda, não da re
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import exigir_tipo
 from app.db.sessao import obter_sessao
-from app.models.financeiro import Procedimento, Recebimento, SituacaoRecebimento
+from app.models.financeiro import FormaPagamento, Procedimento, Recebimento, SituacaoRecebimento
 from app.models.usuario import TipoUsuario, Usuario
 from app.services import financeiro as servico
 from app.views.financeiro import (
+    CancelamentoEntrada,
     PacienteCobravel,
     PagamentoEntrada,
     ProcedimentoAtualizacao,
     ProcedimentoEntrada,
     ProcedimentoSaida,
+    RecebimentoAtualizacao,
     RecebimentoEntrada,
     RecebimentoSaida,
     RelatorioFinanceiro,
@@ -85,6 +87,7 @@ def excluir_procedimento(
 @router.get("/receivables", response_model=Pagina[RecebimentoSaida] | list[RecebimentoSaida])
 def listar_recebimentos(
     situacao: SituacaoRecebimento | None = Query(None, description="pendente, pago, atrasado ou cancelado"),
+    forma_pagamento: FormaPagamento | None = Query(None, description="Filtrar pela forma de pagamento"),
     busca: str | None = Query(None, max_length=255, description="Paciente ou procedimento"),
     competencia: date | None = Query(None, description="Primeiro dia do mês de referência"),
     inicio: date | None = Query(None),
@@ -94,7 +97,9 @@ def listar_recebimentos(
     medico: Usuario = Depends(exigir_medico),
     sessao: Session = Depends(obter_sessao),
 ):
-    consulta = servico.consulta_recebimentos(medico, situacao, busca, competencia, inicio, fim, ordem)
+    consulta = servico.consulta_recebimentos(
+        medico, situacao, busca, competencia, inicio, fim, ordem, forma_pagamento
+    )
     return paginar(sessao, consulta, paginacao)
 
 
@@ -105,6 +110,16 @@ def criar_recebimento(
     sessao: Session = Depends(obter_sessao),
 ) -> Recebimento:
     return servico.criar_recebimento(sessao, medico, dados)
+
+
+@router.patch("/receivables/{recebimento_id}", response_model=RecebimentoSaida)
+def atualizar_recebimento(
+    recebimento_id: int,
+    dados: RecebimentoAtualizacao,
+    medico: Usuario = Depends(exigir_medico),
+    sessao: Session = Depends(obter_sessao),
+) -> Recebimento:
+    return servico.atualizar_recebimento(sessao, medico, recebimento_id, dados)
 
 
 @router.post("/receivables/{recebimento_id}/payment", response_model=RecebimentoSaida)
@@ -120,11 +135,12 @@ def registrar_pagamento(
 @router.post("/receivables/{recebimento_id}/cancellation", response_model=RecebimentoSaida)
 def cancelar_recebimento(
     recebimento_id: int,
+    dados: CancelamentoEntrada | None = Body(default=None),
     medico: Usuario = Depends(exigir_medico),
     sessao: Session = Depends(obter_sessao),
 ) -> Recebimento:
     """Cancela um lançamento ainda não pago (o valor sai das cobranças e do relatório)."""
-    return servico.cancelar_recebimento(sessao, medico, recebimento_id)
+    return servico.cancelar_recebimento(sessao, medico, recebimento_id, dados)
 
 
 @router.get("/overview", response_model=VisaoFinanceira)

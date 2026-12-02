@@ -13,11 +13,14 @@ export const listarTodosRecebimentos = (parametros = {}) =>
 
 export const criarRecebimento = (recebimento) => dados(api.post('/finance/receivables', recebimento))
 
+export const atualizarRecebimento = (id, alteracoes) =>
+  dados(api.patch(`/finance/receivables/${id}`, alteracoes))
+
 export const registrarPagamento = (id, pagamento) =>
   dados(api.post(`/finance/receivables/${id}/payment`, pagamento))
 
-export const cancelarRecebimento = (id) =>
-  dados(api.post(`/finance/receivables/${id}/cancellation`))
+export const cancelarRecebimento = (id, motivo) =>
+  dados(api.post(`/finance/receivables/${id}/cancellation`, motivo ? { motivo } : undefined))
 
 export const listarProcedimentos = (parametros = {}) =>
   dados(api.get('/finance/procedures', { params: parametros }))

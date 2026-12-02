@@ -5,61 +5,77 @@ import Modal from '../../../components/Modal'
 import { Alerta, estilos as ui } from '../../../components/ui'
 import { mensagemDeErro } from '../../../services/api/cliente'
 import {
+  atualizarRecebimento,
   criarRecebimento,
   listarPacientesCobraveis,
   listarProcedimentos,
 } from '../../../services/data/financeiro'
 import { estilos } from '../estilosFinanceiro'
-import { hojeIso, mesAtualCampo, paraCampoValor, paraNumero, ROTULOS_FORMA } from '../utils'
+import { FORMAS_PAGAMENTO, hojeIso, mesAtualCampo, paraCampoValor, paraNumero, ROTULOS_FORMA } from '../utils'
 
-const FORMAS = ['pix', 'cartao', 'dinheiro', 'transferencia', 'boleto', 'outro']
-
-/** Janela de lançamento manual de uma receita. O conteúdo remonta a cada abertura. */
-export function ModalRecebimento({ aberto, aoFechar, aoSalvar }) {
+/** Janela de lançamento manual ou edição de uma receita. O conteúdo remonta a cada abertura. */
+export function ModalRecebimento({ aberto, recebimento = null, aoFechar, aoSalvar }) {
+  const editando = Boolean(recebimento)
   return (
     <Modal
       aberto={aberto}
       aoFechar={aoFechar}
       icone={Wallet}
-      titulo="Lançar receita"
-      descricao="Registre um recebimento manual do consultório."
+      titulo={editando ? 'Editar recebimento' : 'Lançar receita'}
+      descricao={
+        editando
+          ? 'Atualize os dados do lançamento em aberto.'
+          : 'Registre um recebimento manual do consultório.'
+      }
     >
-      <FormularioRecebimento aoFechar={aoFechar} aoSalvar={aoSalvar} />
+      <FormularioRecebimento recebimento={recebimento} aoFechar={aoFechar} aoSalvar={aoSalvar} />
     </Modal>
   )
 }
 
-function FormularioRecebimento({ aoFechar, aoSalvar }) {
+function FormularioRecebimento({ recebimento, aoFechar, aoSalvar }) {
+  const editando = Boolean(recebimento)
   const [pacientes, setPacientes] = useState(null)
   const [procedimentos, setProcedimentos] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const [form, setForm] = useState({
-    paciente_id: '',
-    procedimento_id: '',
-    valor: '',
-    competencia: mesAtualCampo(),
-    vencimento: hojeIso(),
-    situacao: 'pendente',
-    forma_pagamento: 'pix',
-    observacao: '',
-  })
+  const [form, setForm] = useState(() => ({
+    paciente_id: recebimento ? String(recebimento.paciente.id) : '',
+    procedimento_id: recebimento ? String(recebimento.procedimento.id) : '',
+    valor: recebimento ? paraCampoValor(recebimento.valor) : '',
+    competencia: recebimento ? recebimento.competencia.slice(0, 7) : mesAtualCampo(),
+    vencimento: recebimento ? recebimento.vencimento : hojeIso(),
+    situacao: recebimento ? recebimento.status : 'pendente',
+    forma_pagamento: recebimento?.forma_pagamento || 'pix',
+    observacao: recebimento?.observacao ?? '',
+  }))
 
   useEffect(() => {
     let ativo = true
     Promise.all([listarPacientesCobraveis(), listarProcedimentos({ ativo: true })])
       .then(([listaPacientes, listaProcedimentos]) => {
         if (!ativo) return
-        setPacientes(listaPacientes)
-        setProcedimentos(listaProcedimentos)
-        const primeiroProcedimento = listaProcedimentos[0]
-        setForm((atual) => ({
-          ...atual,
-          paciente_id: atual.paciente_id || listaPacientes[0]?.id || '',
-          procedimento_id: atual.procedimento_id || primeiroProcedimento?.id || '',
-          valor: atual.valor || (primeiroProcedimento ? paraCampoValor(primeiroProcedimento.valor) : ''),
-        }))
+        const pacientesComAtual =
+          recebimento && !listaPacientes.some((item) => item.id === recebimento.paciente.id)
+            ? [recebimento.paciente, ...listaPacientes]
+            : listaPacientes
+        const procedimentosComAtual =
+          recebimento && !listaProcedimentos.some((item) => item.id === recebimento.procedimento.id)
+            ? [{ ...recebimento.procedimento, nome: `${recebimento.procedimento.nome} (inativo)`, valor: recebimento.valor }, ...listaProcedimentos]
+            : listaProcedimentos
+
+        setPacientes(pacientesComAtual)
+        setProcedimentos(procedimentosComAtual)
+        if (!recebimento) {
+          const primeiroProcedimento = procedimentosComAtual[0]
+          setForm((atual) => ({
+            ...atual,
+            paciente_id: atual.paciente_id || pacientesComAtual[0]?.id || '',
+            procedimento_id: atual.procedimento_id || primeiroProcedimento?.id || '',
+            valor: atual.valor || (primeiroProcedimento ? paraCampoValor(primeiroProcedimento.valor) : ''),
+          }))
+        }
       })
       .catch((erroBusca) => {
         if (ativo) setErro(mensagemDeErro(erroBusca))
@@ -70,7 +86,7 @@ function FormularioRecebimento({ aoFechar, aoSalvar }) {
     return () => {
       ativo = false
     }
-  }, [])
+  }, [recebimento])
 
   function alterar(campo, valor) {
     setForm((atual) => ({ ...atual, [campo]: valor }))
@@ -94,18 +110,25 @@ function FormularioRecebimento({ aoFechar, aoSalvar }) {
       return
     }
     const pago = form.situacao === 'pago'
+    const dadosBase = {
+      paciente_id: Number(form.paciente_id),
+      procedimento_id: Number(form.procedimento_id),
+      competencia: `${form.competencia}-01`,
+      vencimento: form.vencimento,
+      valor,
+      observacao: form.observacao.trim() || null,
+    }
     setSalvando(true)
     try {
-      await criarRecebimento({
-        paciente_id: Number(form.paciente_id),
-        procedimento_id: Number(form.procedimento_id),
-        competencia: `${form.competencia}-01`,
-        vencimento: form.vencimento,
-        valor,
-        status: form.situacao,
-        ...(pago ? { forma_pagamento: form.forma_pagamento } : {}),
-        observacao: form.observacao.trim() || null,
-      })
+      if (editando) {
+        await atualizarRecebimento(recebimento.id, dadosBase)
+      } else {
+        await criarRecebimento({
+          ...dadosBase,
+          status: form.situacao,
+          ...(pago ? { forma_pagamento: form.forma_pagamento } : {}),
+        })
+      }
       aoSalvar()
       aoFechar()
     } catch (erroEnvio) {
@@ -206,47 +229,51 @@ function FormularioRecebimento({ aoFechar, aoSalvar }) {
             />
           </div>
 
-          <div>
-            <label htmlFor="lancamento-forma">Forma de pagamento</label>
-            <select
-              id="lancamento-forma"
-              value={form.forma_pagamento}
-              onChange={(evento) => alterar('forma_pagamento', evento.target.value)}
-              disabled={form.situacao !== 'pago'}
-            >
-              {FORMAS.map((forma) => (
-                <option key={forma} value={forma}>
-                  {ROTULOS_FORMA[forma]}
-                </option>
-              ))}
-            </select>
-            <span className={estilos.ajudaCampo}>
-              {form.situacao === 'pago' ? 'Usada no recibo e nos relatórios.' : 'Escolhida ao registrar o pagamento.'}
-            </span>
-          </div>
+          {!editando && (
+            <div>
+              <label htmlFor="lancamento-forma">Forma de pagamento</label>
+              <select
+                id="lancamento-forma"
+                value={form.forma_pagamento}
+                onChange={(evento) => alterar('forma_pagamento', evento.target.value)}
+                disabled={form.situacao !== 'pago'}
+              >
+                {FORMAS_PAGAMENTO.map((forma) => (
+                  <option key={forma} value={forma}>
+                    {ROTULOS_FORMA[forma]}
+                  </option>
+                ))}
+              </select>
+              <span className={estilos.ajudaCampo}>
+                {form.situacao === 'pago' ? 'Usada no recibo e nos relatórios.' : 'Escolhida ao registrar o pagamento.'}
+              </span>
+            </div>
+          )}
         </div>
 
-        <fieldset className="m-0 grid gap-[0.35rem] border-0 p-0">
-          <legend className={estilos.rotuloCampo}>Situação</legend>
-          <div className={estilos.segmentado} role="group" aria-label="Situação do lançamento">
-            <button
-              type="button"
-              className={estilos.segmento}
-              aria-pressed={form.situacao === 'pendente'}
-              onClick={() => alterar('situacao', 'pendente')}
-            >
-              Pendente
-            </button>
-            <button
-              type="button"
-              className={estilos.segmento}
-              aria-pressed={form.situacao === 'pago'}
-              onClick={() => alterar('situacao', 'pago')}
-            >
-              Pago
-            </button>
-          </div>
-        </fieldset>
+        {!editando && (
+          <fieldset className="m-0 grid gap-[0.35rem] border-0 p-0">
+            <legend className={estilos.rotuloCampo}>Situação</legend>
+            <div className={estilos.segmentado} role="group" aria-label="Situação do lançamento">
+              <button
+                type="button"
+                className={estilos.segmento}
+                aria-pressed={form.situacao === 'pendente'}
+                onClick={() => alterar('situacao', 'pendente')}
+              >
+                Pendente
+              </button>
+              <button
+                type="button"
+                className={estilos.segmento}
+                aria-pressed={form.situacao === 'pago'}
+                onClick={() => alterar('situacao', 'pago')}
+              >
+                Pago
+              </button>
+            </div>
+          </fieldset>
+        )}
 
         <div>
           <label htmlFor="lancamento-observacao">
@@ -277,7 +304,7 @@ function FormularioRecebimento({ aoFechar, aoSalvar }) {
 
       <div className={ui.acoes}>
         <button type="submit" className={ui.botao} disabled={bloqueado}>
-          {salvando ? 'Salvando…' : 'Salvar lançamento'}
+          {salvando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Salvar lançamento'}
         </button>
         <button type="button" className={ui.botaoSecundario} onClick={aoFechar} disabled={salvando}>
           Cancelar
