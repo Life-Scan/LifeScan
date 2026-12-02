@@ -108,7 +108,7 @@ Erro de validação (422) vem estruturado por campo:
 |---|---|---|---|
 | POST | `/follow-ups/{id}/documents` | médico, paciente, parceiro | `multipart`: `titulo`, `categoria`, `arquivo`, `solicitacao_id` opcional |
 | GET | `/follow-ups/{id}/documents?categoria=&busca=` | médico, paciente, parceiro | lista conforme o vínculo; `busca` procura no título e no texto extraído |
-| GET | `/documents/{id}/text` | médico, paciente, parceiro (próprios) | devolve o texto do documento (`nativo`, `ocr` ou `misto`) |
+| GET | `/documents/{id}/text` | médico, paciente, parceiro (próprios) | devolve o texto (`nativo`, `ocr` ou `misto`) e, para imagens, a legibilidade da foto |
 | PATCH | `/documents/{id}` | médico, parceiro (próprios) | altera `titulo` e `categoria` |
 | DELETE | `/documents/{id}` | médico, parceiro (próprios) | exclui documento e arquivo; reabre a solicitação atendida |
 | PATCH | `/documents/{id}/review` | médico | `observacao_revisao`; pode revisar de novo |
@@ -169,7 +169,8 @@ Erro de validação (422) vem estruturado por campo:
 ```
 
 `classe` ∈ `boa`, `torta`, `borrada`, `iluminacao`, `baixa_resolucao`. `legivel` é verdadeiro para
-`boa` e `torta`. A rota **não bloqueia nada**: o frontend mostra o aviso e o envio segue.
+`boa` e `torta`. A rota **não bloqueia nada** e pode ser usada para avaliar uma foto isolada. No app,
+a legibilidade é medida junto da leitura do texto (`GET /documents/{id}/text`), não no envio.
 
 **Busca nos documentos**
 
@@ -193,8 +194,15 @@ resultado pelo conteúdo, mas continuam sendo encontrados pelo título. `busca` 
 **Texto do documento**
 
 `GET /documents/{id}/text` devolve `texto`, `metodo` (`nativo`, `ocr` ou `misto`), `paginas`,
-`confianca_media` e `aviso`. Responde `415` para DICOM ou formato sem extração e `503` quando as
-bibliotecas de OCR/PDF não estão instaladas. Limites: 20 páginas por PDF e 200 mil caracteres.
+`confianca_media` e `aviso`. Para imagens, devolve também `qualidade` (o mesmo objeto de
+`POST /ai/verificar-qualidade`), medida na mesma leitura do texto. Responde `415` para DICOM ou
+formato sem extração e `503` quando as bibliotecas de OCR/PDF não estão instaladas. Limites: 20
+páginas por PDF e 200 mil caracteres.
+
+Na interface, o botão **Ver texto** de cada documento abre o texto extraído, com o método, as
+páginas, a confiança do OCR e um botão para copiar. Se houver busca ativa, os termos aparecem
+destacados. A legibilidade da foto só é avaliada nessa hora — escolher a imagem no formulário de
+envio não dispara mais o aviso.
 
 ## Exemplo
 
@@ -209,8 +217,8 @@ Invoke-RestMethod -Method Get -Uri http://localhost:8000/dashboard/pending `
 
 | Peça | Arquivo |
 |---|---|
-| Rotas | `backend/app/routers/*.py` (um módulo por área) |
-| Contratos | `backend/app/schemas/*.py` |
-| Paginação | `backend/app/schemas/paginacao.py` |
-| Datas | `backend/app/schemas/base.py` |
+| Rotas | `backend/app/controllers/*.py` (um módulo por área) |
+| Contratos | `backend/app/views/*.py` |
+| Paginação | `backend/app/views/paginacao.py` |
+| Datas | `backend/app/views/base.py` |
 | Erros de validação | `backend/app/core/erros.py` |
