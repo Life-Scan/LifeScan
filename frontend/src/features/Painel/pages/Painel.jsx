@@ -29,7 +29,7 @@ export default function Painel() {
   const { usuario, ehMedico, ehPaciente, ehColaborador } = useAuth()
   const { dados, erro, carregando, atualizar } = useAtualizacaoPeriodica(obterPendencias)
   const agora = useAgora()
-  const resumosNoCorpo = ehMedico || ehPaciente
+  const resumosNoCorpo = ehPaciente
   const resumo = dados ? resumoDoPainel(dados, !resumosNoCorpo) : null
   // Gaveta de cada resumo: um aberto por vez. "aberturas" remonta o conteúdo a cada abertura, para os
   // itens entrarem em sequência de novo; ao fechar ele continua montado, para a animação de saída.
