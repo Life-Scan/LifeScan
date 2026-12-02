@@ -277,6 +277,11 @@ Em PDFs com páginas mistas (umas com texto, outras escaneadas), o método é `m
   concorrente).
 - Uma página de PDF só vai para o OCR quando o texto nativo tem menos de 40 caracteres. Isso evita
   OCR desnecessário em PDFs digitais e cobre páginas escaneadas.
+- **Tabelas:** o OCR e o PDF digital entregam cada célula como um bloco separado. A extração agrupa
+  os blocos que dividem a mesma linha e junta as células com `|`, igual à leitura de tabelas do DOCX.
+  Sem isso, a tabela sairia como uma coluna de células soltas.
+- **Cache:** o texto gravado tem uma versão. Quando o formato da extração muda, a versão sobe e o
+  documento é lido de novo na próxima consulta, sem precisar limpar o banco.
 - Limites: 20 páginas por PDF e 200 mil caracteres por resposta. O excedente é informado no campo
   `aviso`.
 
@@ -290,7 +295,7 @@ flowchart TD
     E -->|"não"| G["Renderiza a 200 DPI"]
     G --> H["RapidOCR (local)"]
     B -->|"imagem"| H
-    C & F & H --> I["Limpeza, limites e resposta"]
+    C & F & H --> I["Reconstrói linhas, limpa e responde"]
 ```
 
 ### 8.4 Integração

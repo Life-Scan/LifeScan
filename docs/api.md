@@ -195,9 +195,10 @@ resultado pelo conteúdo, mas continuam sendo encontrados pelo título. `busca` 
 
 `GET /documents/{id}/text` devolve `texto`, `metodo` (`nativo`, `ocr` ou `misto`), `paginas`,
 `confianca_media` e `aviso`. Para imagens, devolve também `qualidade` (o mesmo objeto de
-`POST /ai/verificar-qualidade`), medida na mesma leitura do texto. Responde `415` para DICOM ou
-formato sem extração e `503` quando as bibliotecas de OCR/PDF não estão instaladas. Limites: 20
-páginas por PDF e 200 mil caracteres.
+`POST /ai/verificar-qualidade`), medida na mesma leitura do texto. Linhas de tabela vêm com as
+células na mesma linha, separadas por `|`. Responde `415` para DICOM ou formato sem extração e `503`
+quando as bibliotecas de OCR/PDF não estão instaladas. Limites: 20 páginas por PDF e 200 mil
+caracteres.
 
 Na interface, o botão **Ver texto** de cada documento abre o texto extraído, com o método, as
 páginas, a confiança do OCR e um botão para copiar. Se houver busca ativa, os termos aparecem
