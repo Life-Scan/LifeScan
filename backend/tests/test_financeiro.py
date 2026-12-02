@@ -320,3 +320,12 @@ def test_pacientes_cobraveis(cliente, medico, paciente, colaborador):
 
     filtrada = cliente.get("/finance/patients?busca=carlos", headers=medico["headers"]).json()
     assert len(filtrada) == 1
+
+
+def test_paciente_sem_email_aparece_para_cobranca(cliente, medico):
+    """Paciente cadastrado sem email (sem acesso ao sistema) também pode receber lançamentos."""
+    criado = cliente.post("/users", json={"tipo_usuario": "paciente", "nome": "Paulo Reis"}, headers=medico["headers"])
+    assert criado.status_code == 201, criado.text
+    resposta = cliente.get("/finance/patients", headers=medico["headers"])
+    assert resposta.status_code == 200, resposta.text
+    assert {"id": criado.json()["id"], "nome": "Paulo Reis", "email": None} in resposta.json()
