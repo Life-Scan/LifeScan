@@ -36,10 +36,10 @@ Erro de validação (422) vem estruturado por campo:
 | **401** | sem token, token inválido/expirado, conta desativada, credenciais erradas |
 | **403** | perfil sem permissão, sem vínculo com o acompanhamento, senha provisória não trocada, consentimento revogado |
 | **404** | recurso inexistente ou filtrado da visão do usuário (ver [autorizacao.md](autorizacao.md)) |
-| **409** | conflito: email já cadastrado, acompanhamento encerrado, solicitação fora de `pendente` |
+| **409** | conflito: email já cadastrado, acompanhamento encerrado, solicitação fora de `pendente`, recebimento pago/cancelado, procedimento já usado |
 | **413** | upload acima de `MAX_UPLOAD_MB` |
 | **415** | extensão não permitida ou imagem inválida na verificação de qualidade |
-| **422** | corpo fora do contrato (campos, tipos, tamanhos) |
+| **422** | corpo fora do contrato (campos, tipos, tamanhos), procedimento inativo, paciente desativado ou data de pagamento futura |
 | **502** | falha ao enviar email (o cadastro ou o reenvio não se completa) |
 | **503** | componente de IA indisponível |
 
@@ -127,6 +127,29 @@ Erro de validação (422) vem estruturado por campo:
 | GET | `/dashboard/pending` | autenticado | painel de pendências do perfil |
 | GET | `/health` | público | `{"status": "ok"}` |
 
+### Financeiro (médico)
+
+Todas as rotas exigem `tipo_usuario = medico`; os demais perfis recebem **403**.
+
+| Método | Rota | O que faz |
+|---|---|---|
+| GET | `/finance/overview?competencia=` | visão do mês (padrão: mês atual) |
+| GET | `/finance/reports?inicio=&fim=` | relatório por competência (padrão: últimos 6 meses) |
+| GET | `/finance/patients?busca=` | pacientes ativos que podem receber lançamento |
+| GET | `/finance/procedures?ativo=&busca=` | tabela de preços |
+| POST | `/finance/procedures` | cria procedimento |
+| PATCH | `/finance/procedures/{id}` | edita nome, descrição, valor, duração ou `ativo` |
+| DELETE | `/finance/procedures/{id}` | exclui procedimento nunca usado (**409** se houver recebimento) |
+| GET | `/finance/receivables?situacao=&forma_pagamento=&busca=&competencia=&inicio=&fim=&ordem=&pagina=` | contas a receber, com paginação opcional |
+| POST | `/finance/receivables` | lança receita |
+| PATCH | `/finance/receivables/{id}` | edita lançamento pendente |
+| POST | `/finance/receivables/{id}/payment` | registra pagamento |
+| POST | `/finance/receivables/{id}/cancellation` | cancela lançamento pendente, com motivo opcional |
+
+Em `receivables`, `situacao` aceita `pendente`, `atrasado`, `pago` e `cancelado`. `atrasado` é
+derivado (pendente com vencimento no passado), não uma situação gravada. A resposta traz `status`
+(gravado) e `situacao` (com o atraso calculado).
+
 ## Payloads principais
 
 **Login**
@@ -152,6 +175,47 @@ Erro de validação (422) vem estruturado por campo:
 | `descricao` | texto | obrigatória |
 | `prazo` | data/hora | precisa estar no futuro |
 | `destinatario_id` | inteiro | opcional; padrão é o paciente. `consulta_extra` só admite o paciente |
+
+**Procedimento**
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `nome` | texto | 2 a 120 caracteres; único por médico, sem diferenciar maiúsculas (**409** se repetir) |
+| `descricao` | texto | opcional, até 255 caracteres |
+| `valor` | decimal | padrão sugerido; aceita zero para cortesia, até 999.999,99 |
+| `duracao_minutos` | inteiro | 5 a 600; padrão 30 |
+| `ativo` | booleano | só no `PATCH`; procedimento inativo não entra em novo lançamento |
+
+**Recebimento**
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `paciente_id` | inteiro | paciente ativo, do tipo `paciente` |
+| `procedimento_id` | inteiro | procedimento do médico e ativo |
+| `competencia` | data | normalizada para o primeiro dia do mês |
+| `vencimento` | data | data em que o valor deveria ser pago |
+| `valor` | decimal | maior que zero, até 999.999,99 |
+| `status` | texto | `pendente` (padrão) ou `pago` |
+| `forma_pagamento` | texto | obrigatória quando `status = pago`; ignorada quando pendente |
+| `observacao` | texto | opcional, até 255 caracteres |
+
+No `PATCH`, só recebimentos pendentes podem ser alterados. Pago ou cancelado responde **409**; os
+campos `paciente_id`, `procedimento_id`, `competencia`, `vencimento` e `valor` não aceitam `null`.
+O `PATCH` também não muda `status` nem `forma_pagamento`: para pagar, use `/payment`; para cancelar,
+use `/cancellation`.
+
+**Pagamento**
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `forma_pagamento` | texto | `pix`, `cartao`, `dinheiro`, `transferencia`, `boleto` ou `outro` |
+| `pago_em` | data | opcional; padrão hoje; não pode ser futura |
+
+**Cancelamento**
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `motivo` | texto | opcional, até 255 caracteres; fica visível na lista |
 
 **Verificação de qualidade**
 

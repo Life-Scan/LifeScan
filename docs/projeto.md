@@ -2,7 +2,9 @@
 
 O principal objetivo do LifeScan é **centralizar os dados do paciente para ajudar o trabalho
 do médico**. O tratamento é organizado como um acompanhamento: consultas, prescrições, solicitações
-com prazo, documentos e uma linha do tempo.
+com prazo, documentos e uma linha do tempo. O financeiro é separado do acompanhamento: organiza a
+receita particular do consultório (tabela de preços, contas a receber e relatórios) e é exclusivo
+do médico.
 
 ## Tipos de usuário
 
@@ -59,6 +61,10 @@ com prazo, documentos e uma linha do tempo.
 | RF33 | O paciente vê no painel as próximas consultas agendadas para ele. | Implementado |
 | RF34 | O médico edita (título e categoria) e exclui qualquer documento; o parceiro atribuído, só os próprios envios. Paciente e colaborador não alteram documentos. | Implementado |
 | RF35 | Antes do envio de um documento, se o arquivo for imagem, o sistema consulta o componente de IA e mostra um aviso orientativo quando a foto não estiver legível (borrada, escura/estourada, pequena, longe demais ou inclinada). O envio nunca é bloqueado. | Implementado |
+| RF36 | O médico mantém a tabela de preços dos procedimentos (nome, descrição, valor padrão, duração e ativo/inativo) e vê quantos lançamentos usaram cada um. Procedimento já usado não pode ser excluído, só desativado. | Implementado |
+| RF37 | O médico lança receitas particulares por paciente e procedimento, com competência, vencimento e valor ajustável; registra o pagamento (forma e data) e cancela lançamentos pendentes com motivo. | Implementado |
+| RF38 | O médico acompanha a visão geral do mês e relatórios por período com receita, atendimentos, ticket médio, inadimplência, receita por procedimento e por paciente e formas de pagamento, com exportação CSV e impressão/PDF. | Implementado |
+| RF39 | O financeiro é exclusivo do médico; paciente, parceiro e colaborador não acessam a tabela de preços, os recebimentos nem os relatórios. | Implementado |
 
 Removidos em relação à primeira versão: cadastro público, vínculo médico-paciente por busca de
 email e o chat entre médico e paciente.
@@ -204,6 +210,25 @@ email e o chat entre médico e paciente.
 - O colaborador vê do paciente só o nome e o email. O paciente vê as próprias consultas no painel; o parceiro
   não acessa a agenda.
 
+### Financeiro
+- O recorte é a **receita particular do médico**: tabela de preços, contas a receber, visão geral e
+  relatórios. Convênios, despesas e repasses a parceiros ficam para outra fase.
+- A **competência** é sempre o primeiro dia do mês de referência; o **vencimento** é a data em que o
+  valor deveria ser pago.
+- O valor do recebimento é **copiado no lançamento**. Alterar a tabela de preços não reescreve o
+  histórico; por isso o valor pode ser ajustado caso a caso sem tocar no padrão.
+- O banco grava `pendente`, `pago` e `cancelado`. **Atrasado é derivado** (pendente com vencimento no
+  passado), não uma situação gravada; a API devolve `situacao` para a tela e os dias em atraso no
+  relatório.
+- Recebimento **pago ou cancelado não é editado**. Pagamento repetido, cancelamento de pago e edição
+  de pago/cancelado respondem **409**.
+- Procedimento já usado em recebimento **não é excluído** (**409**); desativar tira o item das novas
+  cobranças e preserva o histórico. Procedimento inativo não pode ser usado em novo lançamento.
+- A visão geral usa a competência do mês; **a receber** e **em atraso** somam todos os pendentes,
+  independentemente do mês. A inadimplência do relatório também considera todos os vencidos, e o
+  percentual usa a receita do período como denominador.
+- A aba do financeiro fica na URL (`/financeiro?aba=...`), como as abas do acompanhamento.
+
 ### Frontend
 - React 19 + Vite em JavaScript, React Router, Axios; Tailwind 4 + shadcn/Radix; ícones `lucide-react`.
 - O sistema visual (variáveis, componentes, status → cor, regras para telas novas) está em
@@ -228,6 +253,7 @@ email e o chat entre médico e paciente.
 | [autorizacao.md](autorizacao.md) | perfis, matriz de acesso e a regra de 403 vs 404 |
 | [arquivos.md](arquivos.md) | upload, download e exclusão de arquivos |
 | [decisoes.md](decisoes.md) | por que cada escolha estrutural foi feita |
+| [financeiro.md](financeiro.md) | receita particular: regras, visão geral, relatórios e telas |
 | [ia-legibilidade.md](ia-legibilidade.md) | componente de IA: indicadores, calibração e resultados |
 | [lgpd.md](lgpd.md) | criptografia da anamnese, consentimento e retenção |
 | [paginacao.md](paginacao.md) | paginação e o `UNION ALL` da linha do tempo |

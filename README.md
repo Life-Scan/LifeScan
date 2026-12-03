@@ -3,13 +3,14 @@
 Centraliza os dados do tratamento de saúde do paciente para ajudar o trabalho do médico:
 consultas, prescrições, solicitações com prazo, documentos e uma linha do tempo unificada.
 O paciente acompanha o que precisa fazer; parceiros (nutricionista, fisioterapeuta…)
-colaboram com documentos da sua área.
+colaboram com documentos da sua área. O médico também organiza a receita particular do
+consultório, com tabela de preços, contas a receber e relatórios.
 
 - **Backend:** Python + FastAPI, SQLAlchemy 2.0, Alembic, MySQL (`/backend`)
 - **Frontend:** React 19 + Vite + React Router + Axios, Tailwind 4 + shadcn/Radix e ícones `lucide-react` (`/frontend`)
 - **Especificação e decisões:** [`docs/projeto.md`](docs/projeto.md)
 - **Arquitetura e operação:** [API](docs/api.md) · [autorização](docs/autorizacao.md) ·
-  [arquivos](docs/arquivos.md) · [decisões](docs/decisoes.md)
+  [arquivos](docs/arquivos.md) · [financeiro](docs/financeiro.md) · [decisões](docs/decisoes.md)
 - **Componente de IA:** [`docs/ia-legibilidade.md`](docs/ia-legibilidade.md)
 - **LGPD:** [`docs/lgpd.md`](docs/lgpd.md)
 - **Diagramas:** [`docs/diagramas.md`](docs/diagramas.md)
@@ -242,6 +243,9 @@ Build de produção: `npm run build` (gera `frontend/dist`).
   Ao agendar, selecione também o acompanhamento; só aparecem tratamentos ativos com uma consulta
   registrada. Se houver uma única opção, ela já vem selecionada. Na API, `acompanhamento_id` é
   obrigatório quando houver mais de uma opção elegível para o paciente.
+- **Financeiro** (médico, `/financeiro`): receita particular do consultório, com visão geral do mês,
+  contas a receber (busca, filtros, pagamento, edição e cancelamento), tabela de preços e relatórios
+  por período com exportação CSV e impressão/PDF.
 - **Visão do colaborador**: só o painel, com a agenda de consultas.
 - **Visão do paciente**: o painel mostra também as próximas consultas agendadas.
 
@@ -267,6 +271,7 @@ rodando, o contrato executável fica em `/docs` (Swagger).
 | Documentos e arquivos | `/follow-ups/{id}/documents`, `/documents/{id}`, `/documents/{id}/review`, `/files/{id}/download` |
 | IA | `/ai/verificar-qualidade` |
 | Agenda | `/appointments`, `/appointments/{id}`, `/appointments/{id}/status`, `/appointments/patients` |
+| Financeiro | `/finance/overview`, `/finance/reports`, `/finance/patients`, `/finance/procedures`, `/finance/receivables`, `.../payment`, `.../cancellation` |
 | Painel e sistema | `/dashboard/pending`, `/health` |
 
 Categorias de documento: `exame`, `laudo`, `plano_alimentar`, `plano_treino`, `orientacao`, `outro`.

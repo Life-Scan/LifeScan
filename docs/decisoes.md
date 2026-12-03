@@ -155,3 +155,21 @@ trabalho.
 
 **Custo aceito:** fotos ruins ainda entram no sistema. O ganho é orientação, não garantia — e o
 médico continua revisando todo documento.
+
+## 12. Financeiro com valor copiado e atraso derivado
+
+**Contexto:** a receita particular precisa de histórico estável e de uma tela que mostre atraso sem
+depender de rotina agendada.
+
+**Decisão:** o recebimento copia o valor combinado no lançamento; a tabela de preços só sugere o
+padrão. O banco grava apenas `pendente`, `pago` e `cancelado`, e o atraso é calculado como pendente
+com vencimento no passado. Recebimento pago ou cancelado não é editado, e procedimento já usado não
+é excluído — só desativado.
+
+**Por quê:** relatórios passados continuam reproduzíveis, uma mudança de preço não reescreve a
+receita já registrada e não existe estado de atraso para ficar desatualizado. As ações finais também
+impedem que um pagamento confirmado seja alterado por engano.
+
+**Custo aceito:** corrigir um recebimento pago exige cancelar e lançar de novo (quando aplicável);
+procedimentos antigos ficam cadastrados como inativos; e a inadimplência do relatório soma todos os
+vencidos, não só os do período, com a receita do período como denominador.
