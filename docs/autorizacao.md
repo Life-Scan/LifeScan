@@ -61,8 +61,12 @@ documentos e arquivos. Nas demais (consultas, solicitações, linha do tempo) el
 | Painel de pendências | o do médico | o do paciente | o do parceiro | vazio |
 | Agenda (gerenciar) | sim | não | não | sim |
 | Agenda (ver) | tudo | só as próprias consultas | não | tudo |
+| Financeiro (preços, recebimentos, relatórios) | sim | 403 | 403 | 403 |
 | Contas (criar, editar, excluir) | sim | não | não | não |
 | Verificação de qualidade da foto | qualquer usuário com a senha já definida | | | |
+
+O financeiro é exclusivo do médico: o colaborador cuida da agenda, não da receita. A regra fica em
+`exigir_tipo(TipoUsuario.medico)`, no router do financeiro.
 
 A anamnese é a exceção deliberada: continua editável com o acompanhamento encerrado, porque é o
 registro clínico do paciente. As demais escritas em acompanhamento encerrado respondem **409**.
@@ -97,10 +101,10 @@ existe. Quando a pessoa já enxerga o recurso ou o acompanhamento, o limite é a
 
 ## Onde isso está no código
 
-| Peça | Arquivo |
-|---|---|
-| Hash, JWT | `backend/app/core/seguranca.py` |
-| Dependências de acesso | `backend/app/core/deps.py` |
-| Consentimento | `backend/app/services/consentimento.py` |
-| Registro de acesso | `backend/app/services/registro_acesso.py` |
-| Testes | `backend/tests/test_auth.py`, `test_parceiros.py`, `test_colaborador.py`, `test_cripta.py` |
+| Peça                   | Arquivo                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| Hash, JWT              | `backend/app/core/seguranca.py`                                                            |
+| Dependências de acesso | `backend/app/core/deps.py`                                                                 |
+| Consentimento          | `backend/app/services/consentimento.py`                                                    |
+| Registro de acesso     | `backend/app/services/registro_acesso.py`                                                  |
+| Testes                 | `backend/tests/test_auth.py`, `test_parceiros.py`, `test_colaborador.py`, `test_cripta.py`, `test_financeiro.py` |
